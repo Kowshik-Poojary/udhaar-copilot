@@ -6,3 +6,6 @@ dist/
 .claude/settings.local.json
 .impeccable/config.local.json
 .superpowers/
+.impeccable/review/
+.impeccable/mocks/
+apps/server/data/

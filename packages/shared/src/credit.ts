@@ -101,7 +101,7 @@ export function creditScore(input: CreditInput): CreditResult {
     .filter((f): f is Factor & { reason: string } => f.reason !== null)
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || Math.abs(b.delta) - Math.abs(a.delta))
     .map((f) => f.reason);
-  if (reasons.length === 0) reasons.push('New customer — no repayment history yet');
+  if (reasons.length === 0) reasons.push('New customer, no repayment history yet');
 
   return { score, band, reasons };
 }

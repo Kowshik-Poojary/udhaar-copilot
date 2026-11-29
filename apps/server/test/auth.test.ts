@@ -36,4 +36,14 @@ describe('auth', () => {
     const res = await request(app).get('/api/auth/demo-accounts');
     expect(res.body.find((a: { phone: string }) => a.phone === SHARMA)).toMatchObject({ role: 'merchant', name: 'Sharma Kirana Store' });
   });
+
+  it('demo link logs in and redirects to a safe local path', async () => {
+    const { app } = setup();
+    const res = await request(app).get(`/api/auth/demo/${SHARMA}?next=/m/bill`);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe('/m/bill');
+    expect(res.headers['set-cookie']?.[0]).toMatch(/udhaar_session=/);
+    const evil = await request(app).get(`/api/auth/demo/${SHARMA}?next=//evil.com`);
+    expect(evil.headers.location).toBe('/m');
+  });
 });

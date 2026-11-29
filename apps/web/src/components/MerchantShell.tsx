@@ -1,0 +1,34 @@
+import { NavLink, Outlet, Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { House, NotebookPen, Mic, Package, Handshake, Settings } from 'lucide-react';
+import type { Me, Notification } from '../lib/types';
+import { api } from '../lib/api';
+
+export function MerchantShell({ me }: { me: Me }) {
+  const { data: feed } = useQuery({ queryKey: ['notifications'], queryFn: () => api.get<Notification[]>('/notifications'), refetchInterval: 15_000 });
+  const fresh = feed?.some((n) => n.audience === 'merchant' && Date.now() - n.createdAt < 10 * 60_000);
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <Link to="/m" className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>
+          <strong>{me.name}</strong>
+          <span>{me.address}</span>
+        </Link>
+        <Link to="/m/settings" className="icon-btn" aria-label="Settings and activity">
+          <Settings size={22} />
+          {fresh && <span className="dot" aria-hidden />}
+        </Link>
+      </header>
+      <Outlet />
+      <nav className="tabbar" aria-label="Main">
+        <NavLink end to="/m" className="tab"><House />Home</NavLink>
+        <NavLink to="/m/udhaar" className="tab"><NotebookPen />Udhaar</NavLink>
+        <NavLink to="/m/bill" className="tab tab-mic" aria-label="Bill">
+          <span className="mic-disc"><Mic size={28} /></span>Bill
+        </NavLink>
+        <NavLink to="/m/stock" className="tab"><Package />Stock</NavLink>
+        <NavLink to="/m/pools" className="tab"><Handshake />Pools</NavLink>
+      </nav>
+    </div>
+  );
+}

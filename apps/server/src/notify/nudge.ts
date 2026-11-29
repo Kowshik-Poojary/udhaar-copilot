@@ -27,7 +27,7 @@ export function findNudge(deps: Deps, merchantId: string, productId: string): Nu
     if (mine.savedVsAlone <= 0) continue;
     if (!best || mine.savedVsAlone > best.savings) {
       best = { poolId: pool.id, productName: product.name, shopName: pool.shopName, qty, savings: mine.savedVsAlone,
-        text: `Join the open ${product.name} pool by ${pool.shopName} — order ${qty} ${product.unit} and save ${rupees(mine.savedVsAlone)} vs ordering alone.` };
+        text: `Join the open ${product.name} pool by ${pool.shopName}: order ${qty} ${product.unit} and save ${rupees(Math.round(mine.savedVsAlone / 100) * 100)} vs ordering alone.` };
     }
   }
   return best;

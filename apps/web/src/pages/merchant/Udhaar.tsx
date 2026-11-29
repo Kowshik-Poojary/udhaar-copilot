@@ -1,0 +1,105 @@
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { UserPlus, Search, Send } from 'lucide-react';
+import { api, ApiError } from '../../lib/api';
+import type { Band, CustomerSummary } from '../../lib/types';
+import { rupees } from '../../lib/format';
+import { Score, Skeleton, Empty } from '../../components/bits';
+import { useToast } from '../../components/Toast';
+
+type Filter = 'all' | Band;
+
+export function UdhaarPage() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const nav = useNavigate();
+  const { data, isLoading } = useQuery({ queryKey: ['customers'], queryFn: () => api.get<CustomerSummary[]>('/customers') });
+  const [filter, setFilter] = useState<Filter>('all');
+  const [q, setQ] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+
+  const add = useMutation({
+    mutationFn: () => api.post<{ id: string }>('/customers', { name, phone: phone || undefined }),
+    onSuccess: (c) => { qc.invalidateQueries({ queryKey: ['customers'] }); toast(`${name} added`); nav(`/m/udhaar/${c.id}`); },
+    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not add customer', 'error'),
+  });
+  const remind = useMutation({
+    mutationFn: () => api.post<{ count: number }>('/notifications/run/dues'),
+    onSuccess: (r) => toast(r.count ? `Sent ${r.count} reminders on Telegram` : 'Everyone was already reminded today'),
+  });
+
+  const counts = useMemo(() => {
+    const c = { all: 0, good: 0, watch: 0, risky: 0 } as Record<Filter, number>;
+    for (const x of data ?? []) { c.all++; c[x.credit.band]++; }
+    return c;
+  }, [data]);
+  const list = (data ?? []).filter((c) => (filter === 'all' || c.credit.band === filter) && c.name.toLowerCase().includes(q.toLowerCase()));
+  const outstanding = (data ?? []).reduce((s, c) => s + c.outstanding, 0);
+
+  return (
+    <main className="page">
+      <section className="plate haldi" aria-label="Total udhaar outstanding">
+        <div className="plate-label">Udhaar outstanding</div>
+        <span className="plate-num">{rupees(outstanding)}</span>
+        <div className="plate-sub">across {counts.all} customers, {counts.risky} past your risk line</div>
+      </section>
+
+      <div className="split">
+        <button className="btn secondary small" onClick={() => setAdding((v) => !v)}><UserPlus />Add customer</button>
+        <button className={`btn ghost small ${remind.isPending ? 'loading' : ''}`} onClick={() => remind.mutate()}><Send />Remind everyone due</button>
+      </div>
+
+      {adding && (
+        <form className="sheet-card" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+          <h3>New customer</h3>
+          <div className="form-grid">
+            <div className="field"><label htmlFor="cn">Name</label><input id="cn" className="input" value={name} onChange={(e) => setName(e.target.value)} required /></div>
+            <div className="field"><label htmlFor="cp">Phone</label><input id="cp" className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          </div>
+          <p className="hint">Starts with a ₹5,000 credit limit. You can change it later.</p>
+          <button className="btn primary" disabled={!name || add.isPending}>Add customer</button>
+        </form>
+      )}
+
+      <div className="field">
+        <div style={{ position: 'relative' }}>
+          <Search size={18} style={{ position: 'absolute', left: 14, top: 15, color: 'var(--ink-3)' }} />
+          <input className="input" style={{ paddingLeft: 40 }} placeholder="Search customers" aria-label="Search customers" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      </div>
+      <div className="chip-row" role="group" aria-label="Filter by credit band">
+        {(['all', 'risky', 'watch', 'good'] as Filter[]).map((f) => (
+          <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            {f === 'all' ? 'All' : f === 'risky' ? 'Risky' : f === 'watch' ? 'Watch' : 'Good'} <span className="count">{counts[f]}</span>
+          </button>
+        ))}
+      </div>
+
+      {isLoading ? <Skeleton h={64} n={5} /> : list.length === 0 ? (
+        <Empty icon={<Search size={28} />}>No customers match. Clear the search or add a new customer.</Empty>
+      ) : (
+        <div className="panel">
+          <ul className="rows">
+            {list.map((c) => (
+              <li key={c.id}>
+                <Link to={`/m/udhaar/${c.id}`} className="row">
+                  <span className="main">
+                    <span className="title">{c.name}</span>
+                    <span className={`meta ${c.credit.band === 'good' ? '' : c.credit.band}`}>{c.credit.reasons[0]}</span>
+                  </span>
+                  <span className="end">
+                    <span className="amount">{c.outstanding ? rupees(c.outstanding) : 'Clear'}</span>
+                    <Score score={c.credit.score} band={c.credit.band} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </main>
+  );
+}

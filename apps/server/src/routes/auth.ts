@@ -26,6 +26,17 @@ export function authRoutes({ db }: Deps) {
     return who;
   }));
 
+  /** One-tap demo login link (demo OTP is public anyway). Only redirects to local paths. */
+  r.get('/demo/:phone', h(async (req, res) => {
+    const who = findByPhone(String(req.params.phone));
+    if (!who) throw new HttpError(404, 'No demo account with that phone');
+    res.cookie(COOKIE, await signSession(who), { httpOnly: true, sameSite: 'lax', maxAge: 30 * 86_400_000 });
+    const next = String(req.query.next ?? '');
+    const home = who.role === 'merchant' ? '/m' : '/s';
+    const safe = /^\/[a-z]/i.test(next) && !next.startsWith('//') ? next : home;
+    res.redirect(302, safe);
+  }));
+
   r.post('/logout', h((_req, res) => {
     res.clearCookie(COOKIE);
     return { ok: true };
