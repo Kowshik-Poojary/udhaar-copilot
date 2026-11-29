@@ -34,6 +34,26 @@ export const TOOL_DEFS: ToolDef[] = [
   fn('clear_draft', 'Start over with an empty draft bill.', obj({}, [])),
 ];
 
+const NUMBER_WORDS: Record<string, number> = {
+  ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, chhah: 6, che: 6, saat: 7, sat: 7, aath: 8, ath: 8,
+  nau: 9, das: 10, gyarah: 11, barah: 12, baarah: 12, pandrah: 15, bees: 20, pachees: 25, pachaas: 50, pachas: 50, sau: 100,
+  aadha: 0.5, adha: 0.5, dedh: 1.5, dhai: 2.5, dhaai: 2.5,
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, half: 0.5,
+  'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पांच': 5, 'पाँच': 5, 'छह': 6, 'छः': 6, 'सात': 7, 'आठ': 8, 'नौ': 9, 'दस': 10,
+  'आधा': 0.5, 'डेढ़': 1.5, 'डेढ': 1.5, 'ढाई': 2.5, 'बीस': 20, 'पचास': 50,
+};
+
+/** A quantity spoken inside an item phrase ("do kilo chawal", "दो किलो चीनी", "2 tel"); standalone tokens only, so "100g" is ignored. */
+export function spokenQty(query: string): number | null {
+  const digits = query.replace(/[०-९]/g, (d) => String('०१२३४५६७८९'.indexOf(d)));
+  for (const raw of digits.toLowerCase().split(/[\s,]+/)) {
+    const tok = raw.replace(/[^\p{L}\p{M}\p{N}.]/gu, '');
+    if (/^\d+(\.\d+)?$/.test(tok)) return Number(tok);
+    if (tok in NUMBER_WORDS) return NUMBER_WORDS[tok];
+  }
+  return null;
+}
+
 const norm = (s: string) => s.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 export function searchProducts(products: ProductRow[], query: string) {
@@ -79,7 +99,10 @@ export function applyTool(ctx: ToolCtx, draft: Draft, name: string, rawArgs: unk
       for (const it of items) {
         const hit = searchProducts(all, String(it.query ?? ''))[0];
         if (!hit) { problems.push({ query: it.query, error: 'not found in stock' }); continue; }
-        const out = applyTool(ctx, next, 'add_line', { productId: hit.id, qty: it.qty ?? 1 });
+        // Models sometimes leave the spoken number inside the phrase and send qty 1; trust the phrase then.
+        const said = spokenQty(String(it.query ?? ''));
+        const qty = (it.qty === undefined || Number(it.qty) === 1) && said ? said : it.qty ?? 1;
+        const out = applyTool(ctx, next, 'add_line', { productId: hit.id, qty });
         const res = out.result as { error?: string; line?: unknown };
         if (res.error) problems.push({ query: it.query, error: res.error });
         else { next = out.draft; added.push(res.line); }

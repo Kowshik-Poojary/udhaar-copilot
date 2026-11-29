@@ -43,6 +43,18 @@ describe('billing agent', () => {
     expect(JSON.stringify(seen[1])).toContain('unicorn');
   });
 
+  it('add_items reads a spoken quantity left inside the item text', async () => {
+    const { deps } = setup();
+    const { llm } = scripted([
+      { content: null, toolCalls: [call('add_items', { items: [{ query: 'do kilo chawal', qty: 1 }, { query: 'teen parle g' }, { query: 'दो किलो चीनी', qty: 1 }, { query: '2 tel', qty: 1 }] })] },
+      { content: 'ok', toolCalls: [] },
+    ]);
+    const out = await runAgent({ deps, merchantId: 'm_sharma', llm }, emptyDraft(), 'x');
+    expect(out.draft.lines.map((l) => [l.productId, l.qty])).toEqual([
+      ['p_sharma_rice', 2], ['p_sharma_parle', 3], ['p_sharma_sugar', 2], ['p_sharma_oil', 2],
+    ]);
+  });
+
   it('search matches Hindi-script aliases', async () => {
     const { deps } = setup();
     const { llm, seen } = scripted([
