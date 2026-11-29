@@ -133,3 +133,12 @@ export const poolStatusSchema = z.object({ status: z.enum(poolStatuses) });
 
 export const notificationJobs = ['dues', 'lowstock', 'weekly', 'monthly', 'closepools'] as const;
 export type NotificationJob = (typeof notificationJobs)[number];
+
+export const assistantLangs = ['en', 'hi', 'mr'] as const;
+export type AssistantLang = (typeof assistantLangs)[number];
+export const assistantRequestSchema = z.object({
+  message: z.string().trim().min(1).max(1000),
+  lang: z.enum(assistantLangs),
+  history: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(2000) })).max(12).default([]),
+});
+export type AssistantRequest = z.infer<typeof assistantRequestSchema>;

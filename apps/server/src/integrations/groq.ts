@@ -54,11 +54,12 @@ async function callModel(model: string, messages: ChatMessage[], tools?: ToolDef
   };
 }
 
-export async function groqTranscribe(audio: Buffer, mime: string): Promise<string> {
+export async function groqTranscribe(audio: Buffer, mime: string, lang?: 'en' | 'hi' | 'mr'): Promise<string> {
   const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : mime.includes('mpeg') ? 'mp3' : 'webm';
   const res = await groq().audio.transcriptions.create({
     file: await toFile(audio, `speech.${ext}`, { type: mime }),
     model: env.groqSttModel,
+    ...(lang ? { language: lang } : {}),
   });
   return res.text.trim();
 }

@@ -11,6 +11,8 @@ import { agentRoutes, voiceRoutes } from './routes/agent';
 import { homeRoutes, meRoutes, notificationRoutes } from './routes/notifications';
 import { wireNotifications } from './notify/wire';
 import { claimRoutes, transactionRoutes } from './routes/claims';
+import { analyticsRoutes } from './routes/analytics';
+import { assistantRoutes } from './routes/assistant';
 import { catalogueRoutes, merchantPoolRoutes, nearbyRoutes, supplierRoutes } from './routes/pools';
 
 export function createApp(deps: Deps) {
@@ -37,6 +39,8 @@ export function createApp(deps: Deps) {
   app.use('/api/home', merchant, homeRoutes(deps));
   app.use('/api/claims', merchant, claimRoutes(deps));
   app.use('/api/transactions', merchant, transactionRoutes(deps));
+  app.use('/api/analytics', merchant, analyticsRoutes(deps));
+  app.use('/api/assistant', merchant, assistantRoutes(deps));
   app.use('/api/supplier', requireRole('supplier'), supplierRoutes(deps));
 
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Not found' }); });
