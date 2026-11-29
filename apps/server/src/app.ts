@@ -8,9 +8,12 @@ import { productRoutes } from './routes/products';
 import { customerRoutes } from './routes/customers';
 import { billRoutes, paymentRoutes } from './routes/bills';
 import { agentRoutes, voiceRoutes } from './routes/agent';
+import { homeRoutes, meRoutes, notificationRoutes } from './routes/notifications';
+import { wireNotifications } from './notify/wire';
 import { catalogueRoutes, merchantPoolRoutes, nearbyRoutes, supplierRoutes } from './routes/pools';
 
 export function createApp(deps: Deps) {
+  wireNotifications(deps);
   const app = express();
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
@@ -28,6 +31,9 @@ export function createApp(deps: Deps) {
   app.use('/api/pools', merchant, merchantPoolRoutes(deps));
   app.use('/api/nearby', merchant, nearbyRoutes(deps));
   app.use('/api/supplier-products', merchant, catalogueRoutes(deps));
+  app.use('/api/notifications', merchant, notificationRoutes(deps));
+  app.use('/api/me', merchant, meRoutes(deps));
+  app.use('/api/home', merchant, homeRoutes(deps));
   app.use('/api/supplier', requireRole('supplier'), supplierRoutes(deps));
 
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Not found' }); });
