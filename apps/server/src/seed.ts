@@ -165,7 +165,7 @@ export function seed(db: Db, now: Date = new Date()) {
         // When does this customer pay, in days after taking?
         const payAfter =
           profile === 'reliable' ? 5 + rand() * 20 :
-          profile === 'slipping' ? 20 + rand() * 30 :
+          profile === 'slipping' ? 14 + rand() * 22 :
           profile === 'bad' ? (rand() < 0.25 ? 35 + rand() * 20 : Infinity) :
           8 + rand() * 10;
         const paidAt = takenAt + payAfter * DAY;
@@ -177,7 +177,7 @@ export function seed(db: Db, now: Date = new Date()) {
         if (settled) {
           db.insert('payments', { id: id('pay'), merchantId, customerId: cid, amount: total, mode: rand() < 0.6 ? 'upi' : 'cash', createdAt: Math.round(paidAt) });
         }
-        day -= profile === 'bad' ? 5 + Math.floor(rand() * 4) : 6 + Math.floor(rand() * 7);
+        day -= profile === 'bad' ? 5 + Math.floor(rand() * 4) : profile === 'slipping' ? 9 + Math.floor(rand() * 6) : 6 + Math.floor(rand() * 7);
       }
       // Some cash/UPI purchases too.
       for (let i = 0; i < 4; i++) addBill(merchantId, cid, T - Math.floor(rand() * tenureDays) * DAY, rand() < 0.5 ? 'cash' : 'upi');

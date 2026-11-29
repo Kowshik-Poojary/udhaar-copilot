@@ -1,0 +1,41 @@
+import { creditScore, type CreditResult } from '@udhaar/shared';
+import type { Db } from '../db/client';
+import type { CustomerRow, MerchantRow, UdhaarRow } from '../db/types';
+import { env } from '../env';
+
+export interface CustomerCredit extends CreditResult { outstanding: number }
+
+export function customerCredit(db: Db, customer: CustomerRow, threshold: number, now: Date): CustomerCredit {
+  const entries = db.all<UdhaarRow>('SELECT * FROM udhaarEntries WHERE customerId = ?', customer.id);
+  const outstanding = entries.reduce((s, e) => s + e.remaining, 0);
+  const credit = creditScore({
+    entries: entries.map((e) => ({
+      amount: e.amount, remaining: e.remaining, takenAt: new Date(e.takenAt), dueAt: new Date(e.dueAt),
+      settledAt: e.settledAt ? new Date(e.settledAt) : null,
+    })),
+    outstanding, creditLimit: customer.creditLimit, threshold, now,
+  });
+  return { ...credit, outstanding };
+}
+
+export const merchantOf = (db: Db, merchantId: string) =>
+  db.get<MerchantRow>('SELECT * FROM merchants WHERE id = ?', merchantId)!;
+
+export const customerTelegramLink = (c: CustomerRow) =>
+  `https://t.me/${env.customerBotUsername}?start=c_${c.telegramLinkToken}`;
+
+export function getCustomerCredit(db: Db, customerId: string, now: Date): CustomerCredit | null {
+  const c = db.get<CustomerRow>('SELECT * FROM customers WHERE id = ?', customerId);
+  if (!c) return null;
+  return customerCredit(db, c, merchantOf(db, c.merchantId).scoreThreshold, now);
+}
+
+export function listCustomers(db: Db, merchantId: string, now: Date) {
+  const m = merchantOf(db, merchantId);
+  return db.all<CustomerRow>('SELECT * FROM customers WHERE merchantId = ?', merchantId)
+    .map((c) => {
+      const { outstanding, ...credit } = customerCredit(db, c, m.scoreThreshold, now);
+      return { id: c.id, name: c.name, phone: c.phone, creditLimit: c.creditLimit, telegramLinked: !!c.telegramChatId, outstanding, credit };
+    })
+    .sort((a, b) => a.credit.score - b.credit.score);
+}

@@ -5,6 +5,8 @@ import { attachActor, requireRole } from './auth';
 import { errorHandler } from './http';
 import { authRoutes } from './routes/auth';
 import { productRoutes } from './routes/products';
+import { customerRoutes } from './routes/customers';
+import { billRoutes, paymentRoutes } from './routes/bills';
 
 export function createApp(deps: Deps) {
   const app = express();
@@ -14,7 +16,11 @@ export function createApp(deps: Deps) {
 
   app.get('/api/health', (_req, res) => { res.json({ ok: true }); });
   app.use('/api/auth', authRoutes(deps));
-  app.use('/api/products', requireRole('merchant'), productRoutes(deps));
+  const merchant = requireRole('merchant');
+  app.use('/api/products', merchant, productRoutes(deps));
+  app.use('/api/customers', merchant, customerRoutes(deps));
+  app.use('/api/bills', merchant, billRoutes(deps));
+  app.use('/api/payments', merchant, paymentRoutes(deps));
 
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Not found' }); });
   app.use(errorHandler);
