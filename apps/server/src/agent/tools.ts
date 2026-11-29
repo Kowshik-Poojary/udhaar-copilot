@@ -4,7 +4,7 @@ import type { CustomerRow, ProductRow } from '../db/types';
 import { getCustomerCredit } from '../services/customers';
 import type { ToolDef } from '../integrations/groq';
 
-export interface ToolCtx { deps: Deps; merchantId: string }
+export interface ToolCtx { deps: Deps; merchantId: string; /** The shopkeeper's original words, used to recover quantities the model drops. */ message?: string }
 export interface ToolOutcome { draft: Draft; result: unknown }
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required });
@@ -50,6 +50,23 @@ export function spokenQty(query: string): number | null {
     const tok = raw.replace(/[^\p{L}\p{M}\p{N}.]/gu, '');
     if (/^\d+(\.\d+)?$/.test(tok)) return Number(tok);
     if (tok in NUMBER_WORDS) return NUMBER_WORDS[tok];
+  }
+  return null;
+}
+
+const UNIT_WORDS = new Set(['kilo', 'kg', 'kilogram', 'gram', 'gm', 'g', 'litre', 'liter', 'ltr', 'l', 'packet', 'packets', 'pack', 'packs', 'dozen', 'bottle', 'piece', 'pcs',
+  'किलो', 'ग्राम', 'लीटर', 'पैकेट', 'दर्जन', 'बोतल']);
+
+/** Find the item's words in the original sentence and read a number spoken just before it, skipping unit words. */
+export function qtyFromSentence(sentence: string, itemQuery: string): number | null {
+  const toks = sentence.toLowerCase().split(/[\s,।]+/).map((t) => t.replace(/[^\p{L}\p{M}\p{N}.]/gu, '')).filter(Boolean);
+  const words = itemQuery.toLowerCase().split(/[\s,-]+/).map((t) => t.replace(/[^\p{L}\p{M}\p{N}]/gu, '')).filter((w) => w && !UNIT_WORDS.has(w));
+  if (!words.length) return null;
+  const at = toks.findIndex((t) => t.startsWith(words[0]) || words[0].startsWith(t) && t.length > 2);
+  if (at < 0) return null;
+  for (let i = at - 1, steps = 0; i >= 0 && steps < 3; i--, steps++) {
+    if (UNIT_WORDS.has(toks[i])) continue;
+    return spokenQty(toks[i]);
   }
   return null;
 }
@@ -100,7 +117,7 @@ export function applyTool(ctx: ToolCtx, draft: Draft, name: string, rawArgs: unk
         const hit = searchProducts(all, String(it.query ?? ''))[0];
         if (!hit) { problems.push({ query: it.query, error: 'not found in stock' }); continue; }
         // Models sometimes leave the spoken number inside the phrase and send qty 1; trust the phrase then.
-        const said = spokenQty(String(it.query ?? ''));
+        const said = spokenQty(String(it.query ?? '')) ?? (ctx.message ? qtyFromSentence(ctx.message, String(it.query ?? '')) : null);
         const qty = (it.qty === undefined || Number(it.qty) === 1) && said ? said : it.qty ?? 1;
         const out = applyTool(ctx, next, 'add_line', { productId: hit.id, qty });
         const res = out.result as { error?: string; line?: unknown };

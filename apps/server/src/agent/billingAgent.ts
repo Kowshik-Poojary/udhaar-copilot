@@ -31,7 +31,7 @@ export async function runAgent(ctx: AgentCtx, draft: Draft, message: string): Pr
       for (const call of turn.toolCalls) {
         let args: unknown;
         try { args = JSON.parse(call.args || '{}'); } catch { args = {}; }
-        const out = applyTool(ctx, current, call.name, args);
+        const out = applyTool({ ...ctx, message }, current, call.name, args);
         current = out.draft;
         messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(out.result) });
       }

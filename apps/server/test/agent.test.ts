@@ -55,6 +55,16 @@ describe('billing agent', () => {
     ]);
   });
 
+  it('add_items recovers a quantity the model dropped, from the original sentence', async () => {
+    const { deps } = setup();
+    const { llm } = scripted([
+      { content: null, toolCalls: [call('add_items', { items: [{ query: 'kilo chawal', qty: 1 }, { query: 'Parle-G', qty: 1 }] })] },
+      { content: 'ok', toolCalls: [] },
+    ]);
+    const out = await runAgent({ deps, merchantId: 'm_sharma', llm }, emptyDraft(), 'do kilo chawal, ek Parle-G aur Ramesh ke udhaar mein daal do');
+    expect(out.draft.lines.map((l) => [l.productId, l.qty])).toEqual([['p_sharma_rice', 2], ['p_sharma_parle', 1]]);
+  });
+
   it('search matches Hindi-script aliases', async () => {
     const { deps } = setup();
     const { llm, seen } = scripted([
