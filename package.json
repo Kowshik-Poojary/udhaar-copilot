@@ -1,13 +1,17 @@
 {
-  "name": "real-paytm",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "udhaar-copilot",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "concurrently -k -n server,web -c blue,magenta \"npm run dev -w apps/server\" \"npm run dev -w apps/web\"",
+    "seed": "npm run seed -w apps/server",
+    "test": "npm test -w packages/shared && npm test -w apps/server",
+    "build": "npm run build -w apps/web",
+    "typecheck": "npm run typecheck --workspaces --if-present"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs"
+  "devDependencies": {
+    "concurrently": "^10.0.0",
+    "typescript": "^5.9.0"
+  }
 }

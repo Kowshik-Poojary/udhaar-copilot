@@ -74,7 +74,7 @@ Success = a judge watches a live, end-to-end demo in which all five requested fe
 ### Credit Score (300–900)
 Pure function in `packages/shared` so it's testable and shown identically everywhere.
 Start from 650 and adjust (clamped 300–900):
-- **On-time ratio** of settled entries (paid ≤ due date): `+ (ratio − 0.5) × 300` (range −150 … +150). No history → 0.
+- **On-time ratio** over entries with a known outcome — settled, or unsettled and past due (counted late) — (paid ≤ due date): `+ (ratio − 0.5) × 300` (range −150 … +150). No history → 0.
 - **Current max days overdue**: `− min(200, daysOverdue × 3)`.
 - **Utilisation** (outstanding ÷ credit limit): `> 0.8 → −80`, `> 0.5 → −40`, `< 0.2 → +20`.
 - **Tenure** (days since first entry): `+ min(60, days / 6)`.
