@@ -53,9 +53,9 @@ export function OrdersPage() {
       </div>
 
       {isLoading ? <Skeleton h={220} n={2} /> : list.length === 0 ? <Empty icon={<Inbox size={28} />}>Nothing here right now.</Empty> : (
-        <div className="orders-grid">
+        <div className="orders-grid orders">
           {list.map((o) => (
-            <article key={o.id} className="sheet-card">
+            <article key={o.id} className="sheet-card order-card">
               <div className="split" style={{ alignItems: 'flex-start' }}>
                 <div>
                   <h3>{o.product.name}</h3>
@@ -68,6 +68,7 @@ export function OrdersPage() {
                 <div style={{ textAlign: 'right' }}><div className="small muted">At {o.discountPct}% off</div><div style={{ font: '600 34px/1 var(--font-plate)' }}>{rupees(o.gross)}</div></div>
               </div>
               <span className="small muted">Plus delivery {rupees(o.deliveryFee)}. List price {rupees(o.product.listPrice)} per {o.product.unit}.</span>
+              <div className="order-side">
               <table className="table">
                 <thead><tr><th>Drop at</th><th className="num">Qty</th></tr></thead>
                 <tbody>
@@ -84,6 +85,7 @@ export function OrdersPage() {
                   })}
                 </div>
               )}
+              </div>
             </article>
           ))}
         </div>

@@ -6,7 +6,9 @@ import { api } from '../lib/api';
 
 export function MerchantShell({ me }: { me: Me }) {
   const { data: feed } = useQuery({ queryKey: ['notifications'], queryFn: () => api.get<Notification[]>('/notifications'), refetchInterval: 15_000 });
-  const fresh = feed?.some((n) => n.audience === 'merchant' && Date.now() - n.createdAt < 10 * 60_000);
+  const { data: tg } = useQuery({ queryKey: ['telegram'], queryFn: () => api.get<{ linked: boolean }>('/me/telegram') });
+  const needsTelegram = tg ? !tg.linked : false;
+  void feed;
   return (
     <div className="shell">
       <aside className="wall-sign" aria-hidden>
@@ -18,9 +20,9 @@ export function MerchantShell({ me }: { me: Me }) {
           <strong>{me.name}</strong>
           <span>{me.address}</span>
         </Link>
-        <Link to="/m/settings" className="icon-btn" aria-label="Settings and activity">
+        <Link to="/m/settings" className="icon-btn" aria-label={needsTelegram ? 'Settings: connect Telegram to get alerts' : 'Settings and activity'} title={needsTelegram ? 'Connect Telegram to get alerts' : 'Settings'}>
           <Settings size={22} />
-          {fresh && <span className="dot" aria-hidden />}
+          {needsTelegram && <span className="dot" aria-hidden />}
         </Link>
       </header>
       <Outlet />
