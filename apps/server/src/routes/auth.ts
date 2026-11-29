@@ -48,7 +48,8 @@ export function authRoutes({ db }: Deps) {
       const m = db.get<MerchantRow>('SELECT * FROM merchants WHERE id = ?', req.actor.id);
       if (!m) throw new HttpError(401, 'Please log in');
       return { role: 'merchant', id: m.id, name: m.name, ownerName: m.ownerName, address: m.address,
-        upiId: m.upiId, scoreThreshold: m.scoreThreshold, lat: m.lat, lng: m.lng, telegramLinked: !!m.telegramChatId };
+        upiId: m.upiId, scoreThreshold: m.scoreThreshold, lat: m.lat, lng: m.lng, telegramLinked: !!m.telegramChatId,
+        phone: m.phone, contactPhone: m.contactPhone };
     }
     const s = db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', req.actor.id);
     if (!s) throw new HttpError(401, 'Please log in');

@@ -6,7 +6,8 @@ export interface EventMap {
   'pool.joined': [poolId: string, merchantId: string];
   'pool.closed': [poolId: string];
   'pool.status': [poolId: string, status: string];
-  'payment.received': [merchantId: string, customerId: string, amount: number];
+  'payment.received': [merchantId: string, customerId: string, amount: number, paymentId: string];
+  'bill.confirmed': [merchantId: string, billId: string];
 }
 
 export type Events = EventEmitter<EventMap>;

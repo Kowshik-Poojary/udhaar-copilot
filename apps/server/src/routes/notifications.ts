@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import { z } from 'zod';
-import { notificationJobs } from '@udhaar/shared';
+import { merchantSettingsSchema, notificationJobs } from '@udhaar/shared';
 import type { Deps } from '../deps';
 import { h, parse, bad } from '../http';
 import { actorId } from '../auth';
@@ -10,6 +9,7 @@ import { closeDuePools } from '../services/pools';
 import { env } from '../env';
 import { lowProducts } from '../services/inventory';
 import { listCustomers } from '../services/customers';
+import { listClaims } from '../services/claims';
 import { findNudge } from '../notify/nudge';
 import { periodStats, istStartOfDay } from '../notify/stats';
 
@@ -34,7 +34,6 @@ export function notificationRoutes(deps: Deps) {
   return r;
 }
 
-const settingsSchema = z.object({ upiId: z.string().min(3).optional(), scoreThreshold: z.number().int().min(300).max(900).optional() });
 
 export function meRoutes(deps: Deps) {
   const r = Router();
@@ -43,9 +42,10 @@ export function meRoutes(deps: Deps) {
     return { linked: !!m.telegramChatId, link: `https://t.me/${env.merchantBotUsername}?start=m_${m.telegramLinkToken}`, bot: env.merchantBotUsername };
   }));
   r.patch('/settings', h((req) => {
-    const body = parse(settingsSchema, req.body);
+    const body = parse(merchantSettingsSchema, req.body);
     const m = deps.db.get<MerchantRow>('SELECT * FROM merchants WHERE id = ?', actorId(req))!;
-    deps.db.run('UPDATE merchants SET upiId = ?, scoreThreshold = ? WHERE id = ?', body.upiId ?? m.upiId, body.scoreThreshold ?? m.scoreThreshold, m.id);
+    deps.db.run('UPDATE merchants SET upiId = ?, scoreThreshold = ?, contactPhone = ? WHERE id = ?',
+      body.upiId ?? m.upiId, body.scoreThreshold ?? m.scoreThreshold, body.contactPhone ?? m.contactPhone, m.id);
     return { ok: true };
   }));
   return r;
@@ -66,9 +66,10 @@ export function homeRoutes(deps: Deps) {
       today: { sales: today.sales, bills: today.bills, udhaarGiven: today.udhaarGiven, collected: today.collected },
       week: { sales: week.sales, previousSales: week.previousSales, topItems: week.topItems, poolSavings: week.poolSavings },
       daily,
-      totalOutstanding: customers.reduce((s, c) => s + c.outstanding, 0),
+      totalOutstanding: customers.reduce((s, c) => s + c.totalDue, 0),
       lowStock: lowProducts(deps.db, id).map((p) => ({ ...p, nudge: findNudge(deps, id, p.id) })),
       riskyCustomers: customers.filter((c) => c.credit.band === 'risky').slice(0, 5),
+      pendingClaims: listClaims(deps, id),
     };
   }));
   return r;

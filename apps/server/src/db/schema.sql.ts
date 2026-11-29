@@ -3,7 +3,8 @@ export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS merchants (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, ownerName TEXT NOT NULL, phone TEXT NOT NULL UNIQUE,
   address TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, upiId TEXT NOT NULL,
-  scoreThreshold INTEGER NOT NULL DEFAULT 600, telegramChatId TEXT, telegramLinkToken TEXT NOT NULL UNIQUE
+  scoreThreshold INTEGER NOT NULL DEFAULT 600, telegramChatId TEXT, telegramLinkToken TEXT NOT NULL UNIQUE,
+  contactPhone TEXT
 );
 CREATE TABLE IF NOT EXISTS suppliers (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE, address TEXT NOT NULL,
@@ -11,7 +12,8 @@ CREATE TABLE IF NOT EXISTS suppliers (
 );
 CREATE TABLE IF NOT EXISTS customers (
   id TEXT PRIMARY KEY, merchantId TEXT NOT NULL REFERENCES merchants(id), name TEXT NOT NULL, phone TEXT,
-  creditLimit INTEGER NOT NULL, telegramChatId TEXT, telegramLinkToken TEXT NOT NULL UNIQUE, createdAt INTEGER NOT NULL
+  creditLimit INTEGER NOT NULL, telegramChatId TEXT, telegramLinkToken TEXT NOT NULL UNIQUE, createdAt INTEGER NOT NULL,
+  address TEXT, interestRateBps INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY, merchantId TEXT NOT NULL REFERENCES merchants(id), name TEXT NOT NULL,
@@ -20,7 +22,7 @@ CREATE TABLE IF NOT EXISTS products (
 );
 CREATE TABLE IF NOT EXISTS bills (
   id TEXT PRIMARY KEY, merchantId TEXT NOT NULL, customerId TEXT, total INTEGER NOT NULL,
-  paymentMode TEXT NOT NULL, createdAt INTEGER NOT NULL
+  paymentMode TEXT NOT NULL, createdAt INTEGER NOT NULL, invoiceNo INTEGER
 );
 CREATE TABLE IF NOT EXISTS billLines (
   id TEXT PRIMARY KEY, billId TEXT NOT NULL REFERENCES bills(id), productId TEXT NOT NULL,
@@ -29,16 +31,21 @@ CREATE TABLE IF NOT EXISTS billLines (
 CREATE TABLE IF NOT EXISTS udhaarEntries (
   id TEXT PRIMARY KEY, merchantId TEXT NOT NULL, customerId TEXT NOT NULL REFERENCES customers(id),
   billId TEXT, amount INTEGER NOT NULL, remaining INTEGER NOT NULL, takenAt INTEGER NOT NULL,
-  dueAt INTEGER NOT NULL, settledAt INTEGER
+  dueAt INTEGER NOT NULL, settledAt INTEGER,
+  interestAccrued INTEGER NOT NULL DEFAULT 0, interestPaid INTEGER NOT NULL DEFAULT 0, interestFrom INTEGER
 );
 CREATE TABLE IF NOT EXISTS payments (
   id TEXT PRIMARY KEY, merchantId TEXT NOT NULL, customerId TEXT NOT NULL, amount INTEGER NOT NULL,
-  mode TEXT NOT NULL, createdAt INTEGER NOT NULL
+  mode TEXT NOT NULL, createdAt INTEGER NOT NULL, receiptNo INTEGER, interestPaid INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS paymentClaims (
+  id TEXT PRIMARY KEY, merchantId TEXT NOT NULL, customerId TEXT NOT NULL REFERENCES customers(id), amount INTEGER NOT NULL,
+  status TEXT NOT NULL, createdAt INTEGER NOT NULL, resolvedAt INTEGER, paymentId TEXT
 );
 CREATE TABLE IF NOT EXISTS supplierProducts (
   id TEXT PRIMARY KEY, supplierId TEXT NOT NULL REFERENCES suppliers(id), name TEXT NOT NULL,
   category TEXT NOT NULL, unit TEXT NOT NULL, listPrice INTEGER NOT NULL, tiers TEXT NOT NULL,
-  deliveryFee INTEGER NOT NULL, radiusKm REAL NOT NULL
+  deliveryFee INTEGER NOT NULL, radiusKm REAL NOT NULL, stockQty INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS pools (
   id TEXT PRIMARY KEY, supplierProductId TEXT NOT NULL REFERENCES supplierProducts(id),

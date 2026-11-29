@@ -29,5 +29,11 @@ export function productRoutes(deps: Deps) {
     if (patch.stockQty !== undefined) deps.events.emit('stock.changed', actorId(req), [id]);
     return toProduct(db.get<ProductRow>('SELECT * FROM products WHERE id = ?', id)!);
   }));
+  r.delete('/:id', h((req) => {
+    const id = String(req.params.id);
+    if (!db.get('SELECT id FROM products WHERE id = ? AND merchantId = ?', id, actorId(req))) throw notFound('Product not found');
+    db.run('DELETE FROM products WHERE id = ?', id); // past bill lines keep their own name and price
+    return { ok: true };
+  }));
   return r;
 }

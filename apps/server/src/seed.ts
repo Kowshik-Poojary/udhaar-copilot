@@ -97,6 +97,11 @@ const SHARMA_CUSTOMERS: [name: string, profile: Profile, phone: string][] = [
   ['Lalitha Devi', 'slipping', '9811000014'],
 ];
 
+const STREETS = ['HAL 2nd Stage', '13th Cross, Indiranagar', 'Doopanahalli', 'Appareddy Palya', 'Jogupalya', 'New Thippasandra', 'Domlur 2nd Stage', 'Kodihalli'];
+
+/** Units each supplier has on hand. */
+const SUPPLIER_STOCK: Partial<Record<Key, number>> = { parle: 2000, maggi: 1200, oil: 400, dal: 300, rice: 800, sugar: 600 };
+
 const OTHER_CUSTOMERS = ['Vikram Singh', 'Asha Rani', 'Ravi Teja', 'Farhan Ali', 'Sneha Kulkarni', 'Manoj Pillai', 'Rekha Bai', 'Sanjay Mehta'];
 
 export function seed(db: Db, now: Date = new Date()) {
@@ -108,7 +113,8 @@ export function seed(db: Db, now: Date = new Date()) {
 
   db.wipe();
   db.tx(() => {
-    for (const m of MERCHANTS) db.insert('merchants', { ...m, scoreThreshold: 600, telegramLinkToken: newToken() });
+    // Sharma (the demo shop) has not added a contact number yet, so the app's prompt to add one shows in the demo.
+    for (const m of MERCHANTS) db.insert('merchants', { ...m, scoreThreshold: 600, telegramLinkToken: newToken(), contactPhone: m.id === 'm_sharma' ? null : m.phone });
     for (const s of SUPPLIERS) db.insert('suppliers', s);
 
     // Products
@@ -149,12 +155,13 @@ export function seed(db: Db, now: Date = new Date()) {
       return { billId, total };
     };
 
-    const addCustomer = (merchantId: string, name: string, profile: Profile, phone: string | null) => {
+    const addCustomer = (merchantId: string, name: string, profile: Profile, phone: string | null, interestRateBps = 0) => {
       const cid = id('c');
       const tenureDays = profile === 'new' ? 10 : 70 + Math.floor(rand() * 50);
       db.insert('customers', {
         id: cid, merchantId, name, phone, creditLimit: DEFAULT_CREDIT_LIMIT,
         telegramLinkToken: newToken(), createdAt: T - tenureDays * DAY,
+        address: phone ? STREETS[name.length % STREETS.length] : null, interestRateBps, // no rand(): keeps the seeded history unchanged
       });
       // Udhaar purchases every ~6-12 days over the tenure.
       let day = tenureDays;
@@ -184,7 +191,8 @@ export function seed(db: Db, now: Date = new Date()) {
       return cid;
     };
 
-    for (const [name, profile, phone] of SHARMA_CUSTOMERS) addCustomer('m_sharma', name, profile, phone);
+    // Everyone starts at 0% interest; Suresh already has 2% a month set, to show interest building up.
+    for (const [name, profile, phone] of SHARMA_CUSTOMERS) addCustomer('m_sharma', name, profile, phone, name === 'Suresh Gowda' ? 200 : 0);
     OTHER_CUSTOMERS.forEach((name, i) => {
       const m = MERCHANTS[1 + (i % 7)];
       addCustomer(m.id, name, pick(['reliable', 'reliable', 'slipping', 'bad'] as Profile[]), null);
@@ -209,7 +217,7 @@ export function seed(db: Db, now: Date = new Date()) {
       db.insert('supplierProducts', {
         id: spid, supplierId, name: c.name, category: c.category, unit: c.unit, listPrice,
         tiers: JSON.stringify(tiers.map(([minQty, discountPct]) => ({ minQty, discountPct }))),
-        deliveryFee, radiusKm: 15,
+        deliveryFee, radiusKm: 15, stockQty: SUPPLIER_STOCK[key] ?? 300,
       });
       return spid;
     };
@@ -234,6 +242,12 @@ export function seed(db: Db, now: Date = new Date()) {
     pool('pool_dal', spDal, 'm_ravi', 'open', T + 20 * 3_600_000, [['m_ravi', 40], ['m_bharat', 25]]);
     pool('pool_oil', spOil, 'm_lakshmi', 'open', T - 3_600_000, [['m_lakshmi', 60], ['m_sairam', 50], ['m_gupta', 40]]);
   });
+
+  // Number invoices and receipts per shop, oldest first.
+  for (const [table, col] of [['bills', 'invoiceNo'], ['payments', 'receiptNo']] as const) {
+    db.run(`WITH x AS (SELECT id, ROW_NUMBER() OVER (PARTITION BY merchantId ORDER BY createdAt, id) AS rn FROM ${table})
+            UPDATE ${table} SET ${col} = x.rn FROM x WHERE x.id = ${table}.id`);
+  }
 
   // Close the oil pool through the normal path so its Shares are priced (done by caller once pool service exists).
   return { merchants: MERCHANTS.length, suppliers: SUPPLIERS.length };

@@ -11,8 +11,8 @@ const tiersOf = (sp: SupplierProductRow) => JSON.parse(sp.tiers) as Tier[];
 const merchant = (deps: Deps, id: string) => deps.db.get<MerchantRow>('SELECT * FROM merchants WHERE id = ?', id)!;
 const supplierProduct = (deps: Deps, id: string) => deps.db.get<SupplierProductRow>('SELECT * FROM supplierProducts WHERE id = ?', id);
 const sharesOf = (deps: Deps, poolId: string) =>
-  deps.db.all<PoolShareRow & { shopName: string; address: string }>(
-    'SELECT ps.*, m.name AS shopName, m.address FROM poolShares ps JOIN merchants m ON m.id = ps.merchantId WHERE poolId = ? ORDER BY ps.qty DESC', poolId);
+  deps.db.all<PoolShareRow & { shopName: string; address: string; phone: string | null }>(
+    'SELECT ps.*, m.name AS shopName, m.address, m.contactPhone AS phone FROM poolShares ps JOIN merchants m ON m.id = ps.merchantId WHERE poolId = ? ORDER BY ps.qty DESC', poolId);
 
 function getPool(deps: Deps, id: string) {
   const p = deps.db.get<PoolRow>('SELECT * FROM pools WHERE id = ?', id);
@@ -52,7 +52,7 @@ export function poolView(deps: Deps, pool: PoolRow, me: MerchantRow) {
     distanceKm: Math.round(haversineKm(me, creator) * 10) / 10,
     totalQty, currentTier,
     nextTier: next ? { ...next, unitsAway: next.minQty - totalQty } : null,
-    participants: shares.map((s) => ({ shopName: s.shopName, qty: s.qty, isMe: s.merchantId === me.id })),
+    participants: shares.map((s) => ({ shopName: s.shopName, qty: s.qty, phone: s.phone, isMe: s.merchantId === me.id })),
     myShare: mine && { qty: mine.qty, goods: mine.goods, delivery: mine.delivery, total: mine.total, savedVsAlone: mine.savedVsAlone, projected: pool.status === 'open' },
   };
 }
@@ -147,7 +147,7 @@ export function supplierOrders(deps: Deps, supplierId: string) {
       totalQty, discountPct,
       gross: Math.round((totalQty * p.listPrice * (100 - discountPct)) / 100),
       deliveryFee: p.deliveryFee,
-      drops: shares.map((s) => ({ shopName: s.shopName, address: s.address, qty: s.qty })),
+      drops: shares.map((s) => ({ shopName: s.shopName, address: s.address, phone: s.phone, qty: s.qty })),
       nextStatuses: poolTransitions[p.status as PoolStatus].filter((s) => s !== 'closed'),
     };
   });
@@ -159,8 +159,17 @@ export function setPoolStatus(deps: Deps, supplierId: string, poolId: string, st
   if (!pool || pool.supplierId !== supplierId) throw notFound('Order not found');
   const allowed = poolTransitions[pool.status as PoolStatus];
   if (!allowed.includes(status) || status === 'closed') throw bad(`Cannot move an order from ${pool.status} to ${status}`);
+  if (status === 'accepted') {
+    const sp = supplierProduct(deps, pool.supplierProductId)!;
+    const qty = pool.totalQty ?? sharesOf(deps, poolId).reduce((s, x) => s + x.qty, 0);
+    if (sp.stockQty < qty) throw bad(`Only ${sp.stockQty} ${sp.unit} of ${sp.name} in stock; this order needs ${qty}. Update your stock first.`);
+  }
   deps.db.tx(() => {
     deps.db.run('UPDATE pools SET status = ?, updatedAt = ? WHERE id = ?', status, deps.now().getTime(), poolId);
+    if (status === 'accepted') {
+      const qty = pool.totalQty ?? sharesOf(deps, poolId).reduce((s, x) => s + x.qty, 0);
+      deps.db.run('UPDATE supplierProducts SET stockQty = stockQty - ? WHERE id = ?', qty, pool.supplierProductId); // reserve
+    }
     if (status === 'delivered') receiveStock(deps, pool);
   });
   deps.events.emit('pool.status', poolId, status);
@@ -190,7 +199,7 @@ export function nearbyMerchants(deps: Deps, merchantId: string) {
     .filter(({ d }) => d <= POOL_RADIUS_KM)
     .sort((a, b) => a.d - b.d)
     .map(({ m, d }) => ({
-      id: m.id, name: m.name, address: m.address, lat: m.lat, lng: m.lng, distanceKm: Math.round(d * 10) / 10,
+      id: m.id, name: m.name, ownerName: m.ownerName, address: m.address, phone: m.contactPhone, lat: m.lat, lng: m.lng, distanceKm: Math.round(d * 10) / 10,
       categories: deps.db.all<{ category: string }>('SELECT DISTINCT category FROM products WHERE merchantId = ? ORDER BY category', m.id).map((r) => r.category),
       openPools: deps.db.all<{ id: string; name: string; closesAt: number }>(
         `SELECT p.id, sp.name, p.closesAt FROM pools p JOIN supplierProducts sp ON sp.id = p.supplierProductId

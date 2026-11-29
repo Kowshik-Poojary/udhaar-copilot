@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { createPoolSchema, joinPoolSchema, poolStatusSchema, supplierProductPatchSchema, supplierProductSchema } from '@udhaar/shared';
 import type { Deps } from '../deps';
-import { h, parse, notFound } from '../http';
+import { h, parse, notFound, conflict } from '../http';
 import { actorId } from '../auth';
 import { newId } from '../db/client';
 import type { SupplierProductRow, SupplierRow } from '../db/types';
@@ -48,9 +48,16 @@ export function supplierRoutes(deps: Deps) {
     if (!existing) throw notFound('Product not found');
     const body = parse(supplierProductPatchSchema, req.body);
     const next = { ...existing, ...body, tiers: body.tiers ? JSON.stringify(body.tiers) : existing.tiers };
-    deps.db.run('UPDATE supplierProducts SET name=?, category=?, unit=?, listPrice=?, tiers=?, deliveryFee=?, radiusKm=? WHERE id=?',
-      next.name, next.category, next.unit, next.listPrice, next.tiers, next.deliveryFee, next.radiusKm, existing.id);
+    deps.db.run('UPDATE supplierProducts SET name=?, category=?, unit=?, listPrice=?, tiers=?, deliveryFee=?, radiusKm=?, stockQty=? WHERE id=?',
+      next.name, next.category, next.unit, next.listPrice, next.tiers, next.deliveryFee, next.radiusKm, next.stockQty, existing.id);
     return spView(deps.db.get<SupplierProductRow>('SELECT * FROM supplierProducts WHERE id = ?', existing.id)!);
+  }));
+  r.delete('/products/:id', h((req) => {
+    const id = String(req.params.id);
+    if (!deps.db.get('SELECT id FROM supplierProducts WHERE id = ? AND supplierId = ?', id, actorId(req))) throw notFound('Product not found');
+    if (deps.db.get('SELECT id FROM pools WHERE supplierProductId = ?', id)) throw conflict('This product has pooled orders. Set its stock to 0 instead of deleting it.');
+    deps.db.run('DELETE FROM supplierProducts WHERE id = ?', id);
+    return { ok: true };
   }));
   r.get('/me', h((req) => deps.db.get<SupplierRow>('SELECT * FROM suppliers WHERE id = ?', actorId(req))));
   return r;

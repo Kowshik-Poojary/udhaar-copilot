@@ -74,8 +74,13 @@ const supplierProductFields = z.object({
   tiers: z.array(tierSchema).min(1),
   deliveryFee: z.number().int().nonnegative(),
   radiusKm: z.number().positive(),
+  /** Units the supplier has on hand. Accepting a pooled order reserves them. */
+  stockQty: z.number().int().nonnegative(),
 });
-export const supplierProductSchema = supplierProductFields.extend({ radiusKm: z.number().positive().default(10) });
+export const supplierProductSchema = supplierProductFields.extend({
+  radiusKm: z.number().positive().default(10),
+  stockQty: z.number().int().nonnegative().default(0),
+});
 /** Patch schemas carry no defaults, so omitted fields stay untouched. */
 export const supplierProductPatchSchema = supplierProductFields.partial();
 
@@ -91,10 +96,31 @@ const productFields = z.object({
 export const productSchema = productFields.extend({ aliases: z.array(z.string()).default([]) });
 export const productPatchSchema = productFields.partial();
 
+/** Indian mobile number: 10 digits starting 6–9, optional +91. Spaces and dashes are stripped first. */
+export const mobileSchema = z.string()
+  .transform((v) => v.replace(/[\s-]/g, '').replace(/^\+91/, ''))
+  .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number'));
+
 export const customerSchema = z.object({
   name: z.string().min(1),
-  phone: z.string().optional(),
+  phone: mobileSchema.optional(),
+  address: z.string().max(200).optional(),
   creditLimit: z.number().int().positive().optional(),
+  interestRateBps: z.number().int().min(0).max(500).optional(),
+});
+/** null or '' clears phone / address. */
+export const customerPatchSchema = z.object({
+  name: z.string().min(1).optional(),
+  phone: z.union([z.literal(''), z.null(), mobileSchema]).optional(),
+  address: z.union([z.literal(''), z.null(), z.string().max(200)]).optional(),
+  creditLimit: z.number().int().positive().optional(),
+  interestRateBps: z.number().int().min(0).max(500).optional(),
+});
+
+export const merchantSettingsSchema = z.object({
+  upiId: z.string().min(3).optional(),
+  scoreThreshold: z.number().int().min(300).max(900).optional(),
+  contactPhone: mobileSchema.optional(),
 });
 
 export const createPoolSchema = z.object({

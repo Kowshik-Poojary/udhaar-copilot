@@ -102,7 +102,7 @@ export function applyTool(ctx: ToolCtx, draft: Draft, name: string, rawArgs: unk
     db.get<CustomerRow>('SELECT * FROM customers WHERE id = ? AND merchantId = ?', String(id), ctx.merchantId);
   const creditOf = (c: CustomerRow) => {
     const cr = getCustomerCredit(db, c.id, now())!;
-    return { credit: { score: cr.score, band: cr.band, reasons: cr.reasons }, outstanding: cr.outstanding };
+    return { credit: { score: cr.score, band: cr.band, reasons: cr.reasons }, outstanding: cr.totalDue }; // owed incl. interest
   };
 
   switch (name) {

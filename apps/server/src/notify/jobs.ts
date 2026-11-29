@@ -6,6 +6,7 @@ import { notify, istDay } from './index';
 import { findNudge } from './nudge';
 import { periodStats, type PeriodStats } from './stats';
 import { lowProducts } from '../services/inventory';
+import { getCustomerCredit } from '../services/customers';
 
 const DAY = 86_400_000;
 
@@ -31,7 +32,8 @@ export async function runDuesReminders(deps: Deps, merchantId?: string, customer
       if (!open.length) continue;
       const dueSoon = open.filter((e) => e.dueAt <= t + 3 * DAY);
       if (!dueSoon.length) continue;
-      const outstanding = open.reduce((s, e) => s + e.remaining, 0);
+      const cr = getCustomerCredit(deps.db, c.id, now)!;
+      const outstanding = cr.totalDue;
       const overdue = open.filter((e) => e.dueAt < t);
       const overdueAmt = overdue.reduce((s, e) => s + e.remaining, 0);
       const oldestDays = overdue.length ? Math.floor((t - Math.min(...overdue.map((e) => e.dueAt))) / DAY) : 0;
@@ -39,6 +41,7 @@ export async function runDuesReminders(deps: Deps, merchantId?: string, customer
       const lines = [
         `🙏 Namaste ${c.name.split(' ')[0]} ji,`,
         `${m.name} mein aapka ${rupees(outstanding)} udhaar baaki hai.`,
+        cr.interestDue > 0 ? `(Isme ${rupees(cr.interestDue)} interest shaamil hai.)` : null,
         overdue.length
           ? `⚠️ ${rupees(overdueAmt)} ki due date ${oldestDays} din pehle nikal chuki hai.`
           : `📅 Agle 3 din mein due hai.`,
@@ -46,11 +49,16 @@ export async function runDuesReminders(deps: Deps, merchantId?: string, customer
         `UPI se pay karein (QR scan karein) — UPI ID: ${m.upiId}`,
         link,
         ``,
+        `Pura nahi de sakte? Neeche "Kam amount" dabaiye ya sirf amount bhejiye, jaise 500.`,
         `Balance dekhne ke liye /balance bhejein.`,
-      ];
+      ].filter((l): l is string => l !== null);
       const photo = await QRCode.toBuffer(link, { width: 360, margin: 2 });
       const row = await notify(deps, {
         audience: 'customer', merchantId: m.id, customerId: c.id, kind: 'dues_reminder', text: lines.join('\n'), photo,
+        buttons: [
+          [{ text: `✅ Pura ${rupees(outstanding)} de diya`, data: `paid:${c.id}:${outstanding}` }],
+          [{ text: '✏️ Kam amount dena hai', data: `amt:${c.id}` }],
+        ],
         dedupeKey: `dues:${c.id}:${istDay(now)}`,
       });
       if (row) count++;
@@ -111,4 +119,14 @@ export async function runSummary(deps: Deps, period: 'weekly' | 'monthly', merch
     count++;
   }
   return count;
+}
+
+/** A UPI QR for exactly `amount`, with an "I've paid" button that becomes a Payment Claim. */
+export async function payQrMessage(m: MerchantRow, c: CustomerRow, amount: number) {
+  const link = upiLink(m, amount);
+  return {
+    text: [`${m.name} ko ${rupees(amount)} bhejne ke liye QR scan karein.`, `UPI ID: ${m.upiId}`, link, ``, `Pay karne ke baad neeche button dabaiye.`].join('\n'),
+    photo: await QRCode.toBuffer(link, { width: 360, margin: 2 }),
+    buttons: [[{ text: `✅ Maine ${rupees(amount)} pay kar diye`, data: `paid:${c.id}:${amount}` }]],
+  };
 }

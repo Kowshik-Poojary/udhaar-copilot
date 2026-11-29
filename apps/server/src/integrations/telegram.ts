@@ -2,9 +2,14 @@ export interface BotMessage {
   text: string;
   /** PNG to send as a photo, with `text` as its caption. */
   photo?: Buffer;
-  buttons?: { text: string; url: string }[][];
+  /** Inline buttons: `url` opens a link, `data` comes back as a callback (max 64 bytes). */
+  buttons?: ({ text: string; url: string } | { text: string; data: string })[][];
 }
-export interface BotUpdate { chatId: string; text: string; firstName: string }
+export interface BotUpdate {
+  chatId: string; text: string; firstName: string;
+  /** Set when the user pressed an inline button instead of typing. */
+  callbackData?: string; callbackId?: string;
+}
 
 export interface Bot {
   send(chatId: string, msg: BotMessage): Promise<void>;
@@ -33,7 +38,9 @@ export function telegramBot(token: string, name: string): Bot {
 
   return {
     async send(chatId, msg) {
-      const reply_markup = msg.buttons ? { inline_keyboard: msg.buttons } : undefined;
+      const reply_markup = msg.buttons
+        ? { inline_keyboard: msg.buttons.map((row) => row.map((b) => ('url' in b ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data }))) }
+        : undefined;
       if (msg.photo) {
         const form = new FormData();
         form.append('chat_id', chatId);
@@ -52,11 +59,19 @@ export function telegramBot(token: string, name: string): Bot {
         await call('deleteWebhook', {}).catch(() => {});
         while (running) {
           try {
-            const updates = (await call('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] }, 35_000)) as {
+            const updates = (await call('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'callback_query'] }, 35_000)) as {
               update_id: number; message?: { chat: { id: number }; text?: string; from?: { first_name?: string } };
+              callback_query?: { id: string; data?: string; from?: { first_name?: string }; message?: { chat: { id: number } } };
             }[];
             for (const u of updates) {
               offset = u.update_id + 1;
+              const cq = u.callback_query;
+              if (cq?.data && cq.message) {
+                call('answerCallbackQuery', { callback_query_id: cq.id }).catch(() => {}); // stops the button spinner
+                onUpdate({ chatId: String(cq.message.chat.id), text: '', firstName: cq.from?.first_name ?? '', callbackData: cq.data, callbackId: cq.id })
+                  .catch((e) => console.error(`[${name}] handler error`, e));
+                continue;
+              }
               if (!u.message?.text) continue;
               onUpdate({ chatId: String(u.message.chat.id), text: u.message.text, firstName: u.message.from?.first_name ?? '' })
                 .catch((e) => console.error(`[${name}] handler error`, e));

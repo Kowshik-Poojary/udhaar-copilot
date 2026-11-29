@@ -43,9 +43,11 @@ export class Db {
   }
   wipe() {
     const tables = this.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
+    // Drop and recreate, so a reseed also picks up new columns.
     this.raw.exec('PRAGMA foreign_keys = OFF;');
-    for (const t of tables) this.raw.exec(`DELETE FROM ${t.name}`);
+    for (const t of tables) this.raw.exec(`DROP TABLE IF EXISTS ${t.name}`);
     this.raw.exec('PRAGMA foreign_keys = ON;');
+    this.raw.exec(SCHEMA);
   }
 }
 
