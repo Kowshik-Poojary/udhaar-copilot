@@ -28,8 +28,8 @@ export function CustomerPage() {
     onSuccess: () => { toast('Credit limit updated'); setLimit(null); refresh(); },
   });
   const remind = useMutation({
-    mutationFn: () => api.post<{ count: number }>('/notifications/run/dues'),
-    onSuccess: (r) => toast(r.count ? 'Reminder sent' : 'Already reminded today'),
+    mutationFn: () => api.post<{ count: number }>('/notifications/run/dues', { customerId: id }),
+    onSuccess: (r) => toast(r.count ? 'Reminder sent on Telegram' : 'Nothing due in the next 3 days, or already reminded today'),
   });
 
   if (isLoading || !c) return <main className="page"><Skeleton h={160} /><Skeleton h={90} n={3} /></main>;

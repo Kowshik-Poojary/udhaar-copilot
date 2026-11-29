@@ -18,12 +18,15 @@ const merchantsFor = (deps: Deps, merchantId?: string) =>
     : deps.db.all<MerchantRow>('SELECT * FROM merchants');
 
 /** Daily: remind customers with overdue or due-within-3-days udhaar. Returns how many reminders were created. */
-export async function runDuesReminders(deps: Deps, merchantId?: string): Promise<number> {
+export async function runDuesReminders(deps: Deps, merchantId?: string, customerId?: string): Promise<number> {
   const now = deps.now();
   const t = now.getTime();
   let count = 0;
   for (const m of merchantsFor(deps, merchantId)) {
-    for (const c of deps.db.all<CustomerRow>('SELECT * FROM customers WHERE merchantId = ?', m.id)) {
+    const customers = customerId
+      ? deps.db.all<CustomerRow>('SELECT * FROM customers WHERE merchantId = ? AND id = ?', m.id, customerId)
+      : deps.db.all<CustomerRow>('SELECT * FROM customers WHERE merchantId = ?', m.id);
+    for (const c of customers) {
       const open = deps.db.all<UdhaarRow>('SELECT * FROM udhaarEntries WHERE customerId = ? AND remaining > 0', c.id);
       if (!open.length) continue;
       const dueSoon = open.filter((e) => e.dueAt <= t + 3 * DAY);

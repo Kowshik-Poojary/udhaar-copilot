@@ -170,6 +170,14 @@ describe('speech to text', () => {
     expect(out).toEqual({ text: 'do kilo chawal', provider: 'groq' });
   });
 
+  it('falls back when ElevenLabs hangs past the timeout', async () => {
+    const out = await transcribe(
+      { primary: () => new Promise(() => {}), fallback: async () => 'ek maggi' },
+      Buffer.from('fake'), 'audio/webm', 50,
+    );
+    expect(out.provider).toBe('groq');
+  });
+
   it('uses ElevenLabs when it works', async () => {
     const out = await transcribe(
       { primary: async () => 'ek parle g', fallback: async () => { throw new Error('unused'); } },

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { productSchema } from '@udhaar/shared';
+import { productPatchSchema, productSchema } from '@udhaar/shared';
 import type { Deps } from '../deps';
 import { h, parse, notFound } from '../http';
 import { actorId } from '../auth';
@@ -22,7 +22,7 @@ export function productRoutes(deps: Deps) {
     const id = String(req.params.id);
     const existing = db.get<ProductRow>('SELECT * FROM products WHERE id = ? AND merchantId = ?', id, actorId(req));
     if (!existing) throw notFound('Product not found');
-    const patch = parse(productSchema.partial(), req.body);
+    const patch = parse(productPatchSchema, req.body);
     const next = { ...existing, ...patch, aliases: patch.aliases ? JSON.stringify(patch.aliases) : existing.aliases };
     db.run('UPDATE products SET name=?, aliases=?, category=?, unit=?, price=?, stockQty=?, reorderLevel=? WHERE id=?',
       next.name, next.aliases, next.category, next.unit, next.price, next.stockQty, next.reorderLevel, id);

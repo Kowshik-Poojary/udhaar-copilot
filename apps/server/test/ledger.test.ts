@@ -120,6 +120,12 @@ describe('products', () => {
     expect(res.body.map((p: { id: string }) => p.id).sort()).toEqual(['p_sharma_dal', 'p_sharma_oil', 'p_sharma_parle']);
   });
 
+  it('a stock-only update keeps the product aliases', async () => {
+    const { agent } = await sharma();
+    const res = await agent.patch('/api/products/p_sharma_rice').send({ stockQty: 99 });
+    expect(res.body.aliases).toContain('chawal');
+  });
+
   it('updates a product', async () => {
     const { agent } = await sharma();
     const res = await agent.patch('/api/products/p_sharma_rice').send({ stockQty: 80 });

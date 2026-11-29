@@ -74,6 +74,22 @@ describe('jobs', () => {
     expect(msg.photo).toBeInstanceOf(Buffer);
   });
 
+  it('dues reminders can be scoped to one customer', async () => {
+    const { deps, db } = setup();
+    const r = ramesh(db);
+    const n = await runDuesReminders(deps, 'm_sharma', r.id);
+    expect(n).toBe(1);
+    expect(db.all<{ customerId: string }>("SELECT customerId FROM notifications WHERE kind='dues_reminder'").map((x) => x.customerId)).toEqual([r.id]);
+  });
+
+  it('a hung Telegram send is marked failed after the timeout', async () => {
+    const hung: Bot = { send: () => new Promise(() => {}), start() {}, stop() {} };
+    const { deps, db } = setup({ bots: { merchant: hung, customer: null } });
+    db.run("UPDATE merchants SET telegramChatId='42' WHERE id='m_sharma'");
+    const row = await notify(deps, { audience: 'merchant', merchantId: 'm_sharma', kind: 'test', text: 'hi' }, { timeoutMs: 50 });
+    expect(row?.status).toBe('failed');
+  });
+
   it('weekly summary uses the model and falls back to a template', async () => {
     const llm: Llm = async () => ({ content: 'Is hafte badhiya sale hui!', toolCalls: [] });
     const a = setup({ ai: { llm, stt: { primary: async () => '', fallback: async () => '' }, tts: async () => Buffer.from('') } });

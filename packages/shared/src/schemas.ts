@@ -66,25 +66,30 @@ export const agentRequestSchema = z.object({ message: z.string().min(1), draft: 
 
 export const tierSchema = z.object({ minQty: z.number().int().nonnegative(), discountPct: z.number().min(0).max(90) });
 
-export const supplierProductSchema = z.object({
+const supplierProductFields = z.object({
   name: z.string().min(1),
   category: z.string().min(1),
   unit: z.string().min(1),
   listPrice: z.number().int().positive(),
   tiers: z.array(tierSchema).min(1),
   deliveryFee: z.number().int().nonnegative(),
-  radiusKm: z.number().positive().default(10),
+  radiusKm: z.number().positive(),
 });
+export const supplierProductSchema = supplierProductFields.extend({ radiusKm: z.number().positive().default(10) });
+/** Patch schemas carry no defaults, so omitted fields stay untouched. */
+export const supplierProductPatchSchema = supplierProductFields.partial();
 
-export const productSchema = z.object({
+const productFields = z.object({
   name: z.string().min(1),
-  aliases: z.array(z.string()).default([]),
+  aliases: z.array(z.string()),
   category: z.string().min(1),
   unit: z.string().min(1),
   price: z.number().int().positive(),
   stockQty: z.number().nonnegative(),
   reorderLevel: z.number().nonnegative(),
 });
+export const productSchema = productFields.extend({ aliases: z.array(z.string()).default([]) });
+export const productPatchSchema = productFields.partial();
 
 export const customerSchema = z.object({
   name: z.string().min(1),

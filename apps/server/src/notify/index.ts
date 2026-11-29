@@ -2,6 +2,7 @@ import type { Deps } from '../deps';
 import { newId } from '../db/client';
 import type { CustomerRow, MerchantRow, NotificationRow } from '../db/types';
 import type { BotMessage } from '../integrations/telegram';
+import { withTimeout } from '../timeout';
 
 export interface NotifyInput {
   audience: 'merchant' | 'customer';
@@ -16,7 +17,7 @@ export interface NotifyInput {
 }
 
 /** Record a notification and deliver it over Telegram if the recipient linked a chat. Never throws for delivery problems. */
-export async function notify(deps: Deps, n: NotifyInput): Promise<NotificationRow | null> {
+export async function notify(deps: Deps, n: NotifyInput, opts: { timeoutMs?: number } = {}): Promise<NotificationRow | null> {
   const { db } = deps;
   if (n.dedupeKey && db.get('SELECT id FROM notifications WHERE dedupeKey = ?', n.dedupeKey)) return null;
 
@@ -33,7 +34,7 @@ export async function notify(deps: Deps, n: NotifyInput): Promise<NotificationRo
 
   if (chatId && bot) {
     try {
-      await bot.send(chatId, { text: n.text, photo: n.photo, buttons: n.buttons });
+      await withTimeout(bot.send(chatId, { text: n.text, photo: n.photo, buttons: n.buttons }), opts.timeoutMs ?? 12_000, 'Telegram send');
       db.run("UPDATE notifications SET status = 'sent' WHERE id = ?", id);
     } catch (e) {
       console.warn(`[notify] ${n.kind} delivery failed: ${(e as Error).message}`);

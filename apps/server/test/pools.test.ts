@@ -143,6 +143,14 @@ describe('supplier dashboard', () => {
     expect(created?.stockQty).toBe(30);
   });
 
+  it('a partial supplier product update keeps radius and tiers', async () => {
+    const { app } = setup();
+    const agent = await loginAs(app, BALAJI);
+    const res = await agent.patch('/api/supplier/products/sp_balaji_parle').send({ deliveryFee: 25000 });
+    expect(res.body.radiusKm).toBe(15);
+    expect(res.body.tiers).toHaveLength(3);
+  });
+
   it('suppliers can add products with tiers', async () => {
     const { app } = setup();
     const agent = await loginAs(app, BALAJI);

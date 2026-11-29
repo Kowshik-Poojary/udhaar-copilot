@@ -18,12 +18,13 @@ export function telegramBot(token: string, name: string): Bot {
   let running = false;
   let offset = 0;
 
-  async function call(method: string, body: Record<string, unknown> | FormData) {
+  async function call(method: string, body: Record<string, unknown> | FormData, timeoutMs = 10_000) {
     const isForm = body instanceof FormData;
     const res = await fetch(api(method), {
       method: 'POST',
       headers: isForm ? undefined : { 'Content-Type': 'application/json' },
       body: isForm ? body : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const json = (await res.json()) as { ok: boolean; result?: unknown; description?: string };
     if (!json.ok) throw new Error(`Telegram ${method}: ${json.description}`);
@@ -51,7 +52,7 @@ export function telegramBot(token: string, name: string): Bot {
         await call('deleteWebhook', {}).catch(() => {});
         while (running) {
           try {
-            const updates = (await call('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] })) as {
+            const updates = (await call('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] }, 35_000)) as {
               update_id: number; message?: { chat: { id: number }; text?: string; from?: { first_name?: string } };
             }[];
             for (const u of updates) {

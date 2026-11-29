@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createPoolSchema, joinPoolSchema, poolStatusSchema, supplierProductSchema } from '@udhaar/shared';
+import { createPoolSchema, joinPoolSchema, poolStatusSchema, supplierProductPatchSchema, supplierProductSchema } from '@udhaar/shared';
 import type { Deps } from '../deps';
 import { h, parse, notFound } from '../http';
 import { actorId } from '../auth';
@@ -46,7 +46,7 @@ export function supplierRoutes(deps: Deps) {
   r.patch('/products/:id', h((req) => {
     const existing = deps.db.get<SupplierProductRow>('SELECT * FROM supplierProducts WHERE id = ? AND supplierId = ?', String(req.params.id), actorId(req));
     if (!existing) throw notFound('Product not found');
-    const body = parse(supplierProductSchema.partial(), req.body);
+    const body = parse(supplierProductPatchSchema, req.body);
     const next = { ...existing, ...body, tiers: body.tiers ? JSON.stringify(body.tiers) : existing.tiers };
     deps.db.run('UPDATE supplierProducts SET name=?, category=?, unit=?, listPrice=?, tiers=?, deliveryFee=?, radiusKm=? WHERE id=?',
       next.name, next.category, next.unit, next.listPrice, next.tiers, next.deliveryFee, next.radiusKm, existing.id);

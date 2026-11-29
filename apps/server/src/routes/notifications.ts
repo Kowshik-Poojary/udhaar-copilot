@@ -24,7 +24,7 @@ export function notificationRoutes(deps: Deps) {
     if (!(notificationJobs as readonly string[]).includes(job)) throw bad(`Unknown job ${job}`);
     const id = actorId(req);
     const count =
-      job === 'dues' ? await runDuesReminders(deps, id) :
+      job === 'dues' ? await runDuesReminders(deps, id, typeof req.body?.customerId === 'string' ? req.body.customerId : undefined) :
       job === 'lowstock' ? await runLowStockCheck(deps, id) :
       job === 'weekly' ? await runSummary(deps, 'weekly', id) :
       job === 'monthly' ? await runSummary(deps, 'monthly', id) :
