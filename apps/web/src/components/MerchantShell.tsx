@@ -1,6 +1,6 @@
 import { NavLink, Outlet, Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { House, NotebookPen, Mic, Package, Handshake, Settings } from 'lucide-react';
+import { House, NotebookPen, Mic, Package, Handshake, Settings, MessageCircleQuestion, ChartColumn } from 'lucide-react';
 import type { Me, Notification } from '../lib/types';
 import { api } from '../lib/api';
 
@@ -20,6 +20,8 @@ export function MerchantShell({ me }: { me: Me }) {
           <strong>{me.name}</strong>
           <span>{me.address}</span>
         </Link>
+        <NavLink to="/m/ask" className="icon-btn" aria-label="Ask your shop" title="Ask your shop"><MessageCircleQuestion size={22} /></NavLink>
+        <NavLink to="/m/analytics" className="icon-btn" aria-label="Analytics" title="Analytics"><ChartColumn size={22} /></NavLink>
         <Link to="/m/settings" className="icon-btn" aria-label={needsTelegram ? 'Settings: connect Telegram to get alerts' : 'Settings and activity'} title={needsTelegram ? 'Connect Telegram to get alerts' : 'Settings'}>
           <Settings size={22} />
           {needsTelegram && <span className="dot" aria-hidden />}

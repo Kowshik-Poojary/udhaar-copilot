@@ -390,3 +390,70 @@ a.pill.call { display: inline-flex; align-items: center; gap: 4px; text-decorati
 a.pill.call:hover { background: var(--haldi); }
 .stepper-input { width: 64px; height: 36px; border: 0; border-inline: 1.5px solid var(--line); text-align: center; font: 700 16px/1 var(--font-ui); font-variant-numeric: tabular-nums; background: var(--paper); color: var(--ink); }
 .stepper-input:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* ---- Ask (assistant) ---- */
+.topbar .icon-btn.active { background: rgb(28 26 23 / 0.12); }
+.ask-layout { gap: 16px; }
+.ask-prefs { display: grid; gap: 8px; }
+.pref { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 10px; }
+.pref-label { font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
+.pref .segmented button { min-height: 40px; }
+.chat { display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.suggestions .chip { white-space: normal; text-align: left; height: auto; min-height: 40px; padding-block: 8px; line-height: 1.3; }
+.bubble { max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 16px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble p { margin: 0; }
+.bubble.me { align-self: flex-end; background: var(--ink); color: var(--board); border-bottom-right-radius: 5px; }
+.bubble.bot { align-self: flex-start; background: var(--board); border: 1.5px solid var(--ink); border-bottom-left-radius: 5px; display: flex; flex-direction: column; gap: 8px; }
+.bubble.bot.refused { border-style: dashed; color: var(--ink-2); }
+.bubble.thinking { flex-direction: row; align-items: center; gap: 8px; color: var(--ink-2); border-color: var(--line); }
+.bubble-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* ---- Home quick links ---- */
+.quick-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.quick { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1.5px solid var(--ink); border-radius: var(--r-panel); background: var(--board); color: var(--ink); text-decoration: none; }
+.quick:hover { background: var(--haldi); }
+.quick svg { flex: none; margin-top: 2px; }
+.quick strong { display: block; font-size: 15.5px; }
+.quick span { font-size: 13px; color: var(--ink-2); line-height: 1.3; }
+
+/* ---- Analytics ---- */
+.date-range { flex-wrap: wrap; }
+.date-range .input { flex: 1; min-width: 132px; min-height: 40px; }
+.export-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0; }
+.kpi-grid > div { background: var(--board); border: 1.5px solid var(--line); border-radius: var(--r-panel); padding: 11px 12px; display: flex; flex-direction: column; gap: 2px; }
+.kpi-grid dt { font-size: 13.5px; color: var(--ink-3); }
+.kpi-grid dd { margin: 0; font: 600 28px/1 var(--font-plate); font-variant-numeric: tabular-nums; padding-top: 3px; }
+.chart-card { gap: 10px; }
+.chart { position: relative; width: 100%; min-width: 0; }
+.chart-card, .two-col > * { min-width: 0; }
+.chart svg { display: block; overflow: visible; }
+.chart .grid { stroke: var(--wall-2); stroke-width: 1; }
+.chart .tick { font: 400 11px var(--font-ui); fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.chart .hover-band { fill: rgb(28 26 23 / 0.05); }
+.chart rect[tabindex]:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.tooltip { position: absolute; top: 0; transform: translateX(-50%); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 10px; padding: 8px 10px; font-size: 13px; display: grid; gap: 3px; pointer-events: none; box-shadow: 0 6px 16px rgb(28 26 23 / 0.14); min-width: 150px; z-index: 5; }
+.tooltip.left { transform: translateX(-100%); }
+.tooltip span { display: flex; align-items: center; gap: 6px; }
+.tooltip span b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tooltip span.total { border-top: 1px solid var(--line); padding-top: 3px; font-weight: 700; }
+.tooltip i, .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.barlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.barlist li { display: grid; gap: 3px; }
+.bl-label { font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+.bl-label small { color: var(--ink-3); font-size: 12.5px; }
+.bl-track { display: flex; align-items: center; gap: 8px; }
+.bl-bar { height: 12px; border-radius: 0 4px 4px 0; display: block; }
+.bl-value { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table-scroll { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+.band-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.rows.compact .row { min-height: 52px; padding: 9px 4px; }
+.two-col { display: grid; gap: 22px; }
+@media (min-width: 900px) { .two-col { grid-template-columns: 1fr 1fr; } .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+.preparing { display: inline-flex; align-items: center; gap: 6px; }

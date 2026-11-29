@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router';
+import { AskPage } from './pages/merchant/Ask';
+import { AnalyticsPage } from './pages/merchant/Analytics';
 import { useMe } from './lib/auth';
 import { Login } from './pages/Login';
 import { MerchantShell } from './components/MerchantShell';
@@ -29,6 +31,8 @@ export function App() {
         <Route path="stock" element={<StockPage />} />
         <Route path="pools" element={<PoolsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="ask" element={<AskPage />} />
+        <Route path="analytics" element={<AnalyticsPage />} />
       </Route>
       <Route path="/s" element={me?.role === 'supplier' ? <SupplierShell me={me} /> : <Navigate to={home} replace />}>
         <Route index element={<OrdersPage />} />

@@ -42,3 +42,25 @@ export async function speak(text: string): Promise<HTMLAudioElement | null> {
     return null;
   }
 }
+
+export type Lang = 'en' | 'hi' | 'mr';
+
+/** Long-form speech in a language; resolves an object URL for an <audio>, or null if TTS was unavailable. */
+export async function speechUrl(text: string, lang: Lang): Promise<string | null> {
+  try {
+    const res = await fetch('/api/voice/speak', {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang, long: true }),
+    });
+    if (res.status !== 200) return null;
+    return URL.createObjectURL(await res.blob());
+  } catch {
+    return null;
+  }
+}
+
+export async function transcribeIn(blob: Blob, lang: Lang): Promise<string> {
+  const form = new FormData();
+  form.append('lang', lang);
+  form.append('audio', blob, 'speech.webm');
+  return (await request<{ text: string }>('POST', '/voice/transcribe', form)).text;
+}

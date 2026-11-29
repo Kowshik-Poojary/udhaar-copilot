@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { TriangleAlert, PackageOpen, Handshake, IndianRupee, Phone, CircleCheck, X } from 'lucide-react';
+import { TriangleAlert, PackageOpen, Handshake, IndianRupee, Phone, CircleCheck, X, MessageCircleQuestion, ChartColumn } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { useMe } from '../../lib/auth';
 import { useToast } from '../../components/Toast';
@@ -36,6 +36,11 @@ export function HomePage() {
           {data.today.bills} bills, {rupees(data.today.udhaarGiven)} on udhaar, {rupees(data.today.collected)} udhaar collected
         </div>
       </section>
+
+      <nav className="quick-links" aria-label="Insights">
+        <Link to="/m/ask" className="quick"><MessageCircleQuestion size={22} /><span><strong>Ask your shop</strong>Hindi, Marathi or English, by voice or text</span></Link>
+        <Link to="/m/analytics" className="quick"><ChartColumn size={22} /><span><strong>Analytics</strong>Charts, plus Excel and PDF downloads</span></Link>
+      </nav>
 
       {me && !me.contactPhone && (
         <Link to="/m/settings#contact" className="notice indigo link-quiet">

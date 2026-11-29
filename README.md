@@ -11,6 +11,8 @@ An AI business partner for small Paytm merchants (kirana stores). It is built fo
 | **Pooled stock orders** | Join or start a pool with shops within 5 km. The combined quantity unlocks the supplier's bulk tier for everyone, and delivery is split by quantity. Each merchant sees only their own Share; the supplier sees the whole order. Every participant's phone number is one tap away. |
 | **Nearby shops map** | A Leaflet/OpenStreetMap map and list of shops within 5 km showing the *categories* they stock (never their prices or quantities), their contact number, and their open pools. |
 | **Stock editing** | Merchants edit or remove any item. Suppliers keep stock on hand per product; accepting a pooled order needs enough stock and reserves it. |
+| **Ask your shop (AI Q&A)** | A chat that answers questions and analyses the shop's own data: sales, udhaar, customers, stock, pools. English, हिंदी or मराठी; the merchant chooses to type or speak, and to get replies as text, voice or both. Off-topic questions get a polite refusal ([ADR 0004](docs/adr/0004-assistant-reads-only-and-refuses-outside-the-shop.md)). |
+| **Analytics + export** | Charts for any period (sales by payment mode, udhaar flow, best sellers, categories, weekdays, hours, udhaar ageing, credit bands) with table views, and downloads as Excel, PDF or CSV. |
 | **Telegram notifications** | Customers (`@udhaar_customer_bot`) get an invoice after every bill, a receipt after every payment, `/balance`, and dues reminders where they **choose how much to repay**: they send an amount, get a UPI QR for it, and press "I've paid". Merchants (`@udhaar_merchant_bot`) get every udhaar and payment update, "Received / Not received" buttons for those claims, low-stock alerts with a "join this pool, save ₹X" nudge, pool updates, and weekly/monthly reports written by Groq. |
 
 ## Run it
@@ -50,7 +52,9 @@ The bots use long polling, so no public URL is needed. Only one server process m
 5. With a customer linked on Telegram, press *Send dues reminder now*. On the phone, tap **✏️ Kam amount dena hai** (pay a smaller amount), send `200`, scan the QR, press **✅ Maine ₹200 pay kar diye**. The merchant bot shows **Mil gaye / Nahi mile** (Home shows *Received*); confirm, and the customer gets Receipt #… with the new balance.
 6. **Pools** tab: join the Parle-G pool with 130 packs. The total crosses 500 and everyone gets 10% off. Your Share and savings update. **Nearby shops** shows the map.
 7. Log in as **Shree Balaji Distributors**: check stock on the **Catalogue** tab, then accept the waiting Sunflower Oil order, then dispatch and deliver it. On delivery the stock lands in each shop's inventory.
-8. **Settings**: add your mobile number (Home prompts for it), then *Weekly AI report*, then **Send now**: Groq writes a Hinglish summary from the real numbers.
+8. **Ask your shop** (Home, or the ? in the header): pick मराठी, Speak, Both. Hold the mic and ask *"या महिन्यात सर्वात जास्त काय विकले?"*; the answer appears and is read out. Then ask something off-topic ("who won the match?") to see the refusal.
+9. **Analytics** (chart icon): switch between 7 days, 30 days and a custom range; tap the table icon on any chart; download the Excel and PDF reports.
+10. **Settings**: add your mobile number (Home prompts for it), then *Weekly AI report*, then **Send now**: Groq writes a Hinglish summary from the real numbers.
 
 ## Architecture
 
@@ -58,6 +62,8 @@ The bots use long polling, so no public URL is needed. Only one server process m
 packages/shared   pure domain logic: creditScore, computeShares (pool math), haversine, FIFO payment allocation, zod schemas
 apps/server       Express 5 + node:sqlite
   agent/          Groq tool-calling loop over an in-memory draft (never writes the DB — ADR 0002)
+  assistant/      read-only Q&A agent over the shop's data, 3 languages, fixed refusal (ADR 0004)
+  services/analytics.ts, exports.ts   period KPIs and breakdowns; Excel (exceljs), PDF (pdfkit), CSV
   integrations/   groq (model failover on rate limits), elevenlabs STT/TTS (+ Groq Whisper fallback), telegram (long polling)
   notify/         notify() → notifications table + Telegram; jobs (dues, low stock, AI summaries); bot command handlers; event wiring
   jobs/           node-cron schedule (Asia/Kolkata): 10:00 dues, Mon 09:00 weekly, 1st 09:00 monthly, every 5 min close due pools
