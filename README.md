@@ -1,0 +1,71 @@
+# Udhaar Copilot
+
+An AI business partner for small Paytm merchants (kirana stores). It is built for the hackathon prompt *"Build the AI business partner for every Paytm merchant."*
+
+| Feature | What the merchant gets |
+|---|---|
+| **Udhaar ledger + Credit Score** | A record of every buy-now-pay-later purchase. Each customer gets a 300–900 score (modelled on CIBIL, but our own) with the reason behind it. A red warning and a Telegram alert fire when you give udhaar to someone below *your* threshold. The score warns but never blocks. |
+| **Voice + text billing** | Hold the mic and say "do kilo chawal, ek Parle-G, Ramesh ke udhaar mein". ElevenLabs transcribes it, a Groq tool-calling agent builds a **draft** bill, and ElevenLabs speaks the reply back. Nothing is saved until you tap Confirm. |
+| **Pooled stock orders** | Join or start a pool with shops within 5 km. The combined quantity unlocks the supplier's bulk tier for everyone, and delivery is split by quantity. Each merchant sees only their own Share; the supplier sees the whole order. |
+| **Nearby shops map** | A Leaflet/OpenStreetMap map of shops within 5 km showing the *categories* they stock (never their prices or quantities), with their open pools. |
+| **Telegram notifications** | Customers (`@udhaar_customer_bot`) get dues reminders with a UPI QR, payment receipts and `/balance`. Merchants (`@udhaar_merchant_bot`) get low-stock alerts with a "join this pool, save ₹X" nudge, risky-udhaar warnings, pool updates, and weekly/monthly reports written by Groq. |
+
+## Run it
+
+Requires Node 22.5+ (it uses the built-in `node:sqlite`; developed on Node 26).
+
+```bash
+npm install
+cp .env.example .env      # then fill in the keys
+npm run seed              # wipes and reseeds the demo neighbourhood
+npm run dev               # API on :4000, web on http://localhost:5173
+npm test                  # shared + server test suites
+```
+
+### Demo logins
+
+Every account uses OTP **1234** (no SMS is sent). The login screen has one-tap buttons, or use a direct link:
+
+- Merchant (demo shop): http://localhost:5173/api/auth/demo/9000000001?next=/m
+- Supplier: http://localhost:5173/api/auth/demo/9100000001?next=/s
+- Other shops: `9000000002` to `9000000008`. `9000000009` is Patel Stores in Whitefield, deliberately outside the 5 km radius. Second supplier: `9100000002`.
+
+### Connecting Telegram
+
+1. **Merchant:** go to Settings, scan the QR (or tap Open Telegram), then press Start in `@udhaar_merchant_bot`.
+2. **Customer:** open the customer's page in Udhaar and have them scan the QR, which opens `@udhaar_customer_bot`.
+3. Press **Send now** in Settings to fire any scheduled message straight away.
+
+The bots use long polling, so no public URL is needed. Only one server process may poll a bot token at a time.
+
+## Five-minute demo script
+
+1. Log in as **Sharma Kirana Store**. Home shows today's sales, two risky customers, and three low items. Two of those items carry a "join the pool, save ₹…" suggestion.
+2. **Bill** tab: hold the mic and say *"do kilo chawal aur ek tel, Ramesh ke udhaar mein"*. The draft fills in, Ramesh's red score plate appears, and the confirm button turns into "Give udhaar anyway". Confirm, and a Telegram alert arrives if the shop is linked.
+3. Say *"Anita ne 300 rupaye diye"* and the agent switches to a payment draft. Confirm, and Anita gets a receipt on Telegram.
+4. **Udhaar** tab, then Ramesh: open the score reasons, the ledger with overdue entries, and the Telegram QR.
+5. **Pools** tab: join the Parle-G pool with 130 packs. The total crosses 500 and everyone gets 10% off. Your Share and savings update. **Nearby shops** shows the map.
+6. Log in as **Shree Balaji Distributors**: accept the waiting Sunflower Oil order, then dispatch and deliver it. On delivery the stock lands in each shop's inventory.
+7. **Settings**, then *Weekly AI report*, then **Send now**: Groq writes a Hinglish summary from the real numbers.
+
+## Architecture
+
+```
+packages/shared   pure domain logic: creditScore, computeShares (pool math), haversine, FIFO payment allocation, zod schemas
+apps/server       Express 5 + node:sqlite
+  agent/          Groq tool-calling loop over an in-memory draft (never writes the DB — ADR 0002)
+  integrations/   groq (model failover on rate limits), elevenlabs STT/TTS (+ Groq Whisper fallback), telegram (long polling)
+  notify/         notify() → notifications table + Telegram; jobs (dues, low stock, AI summaries); bot command handlers; event wiring
+  jobs/           node-cron schedule (Asia/Kolkata): 10:00 dues, Mon 09:00 weekly, 1st 09:00 monthly, every 5 min close due pools
+apps/web          Vite + React 19, TanStack Query, React Router, Leaflet
+```
+
+- Docs: [design spec](docs/superpowers/specs/2026-11-29-udhaar-copilot-design.md), [implementation plan](docs/superpowers/plans/2026-11-29-udhaar-copilot.md), [glossary](GLOSSARY.md), [ADRs](docs/adr/), and product/design notes in [`apps/web/PRODUCT.md`](apps/web/PRODUCT.md) and `apps/web/DESIGN.md`.
+- Money is stored as integer paise everywhere.
+- **Credit score:** starts at 650. On-time repayment ratio ±150. Days overdue up to −200. Credit use −80 to +20. Tenure up to +60. Recent missed due dates up to −100. The result is clamped to 300–900.
+
+## Notes and limits
+
+- The data is synthetic: 9 shops in Indiranagar, Bengaluru, 2 suppliers and about 22 customers with 4 months of history. UPI IDs are `@demo` placeholders; set a real one in Settings before sending reminders.
+- Groq's free tier allows 8k tokens per minute per model. The agent falls back across `gpt-oss-120b` → `gpt-oss-20b` → `qwen3.8-27b` instead of waiting.
+- The demo login link and fixed OTP are for the hackathon only.
