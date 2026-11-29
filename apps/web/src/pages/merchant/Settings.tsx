@@ -25,12 +25,13 @@ export function SettingsPage() {
   const { data: tg } = useQuery({ queryKey: ['telegram'], queryFn: () => api.get<{ linked: boolean; link: string }>('/me/telegram'), refetchInterval: (q) => (q.state.data?.linked ? false : 4000) });
   const { data: feed } = useQuery({ queryKey: ['notifications'], queryFn: () => api.get<Notification[]>('/notifications'), refetchInterval: 10_000 });
   const [upi, setUpi] = useState<string | null>(null);
+  const [contact, setContact] = useState<string | null>(null);
   const [threshold, setThreshold] = useState<number | null>(null);
   const [running, setRunning] = useState<string | null>(null);
 
   const save = useMutation({
-    mutationFn: () => api.patch('/me/settings', { upiId: upi ?? undefined, scoreThreshold: threshold ?? undefined }),
-    onSuccess: () => { toast('Settings saved'); setUpi(null); setThreshold(null); for (const k of ['me', 'customers', 'home']) qc.invalidateQueries({ queryKey: [k] }); },
+    mutationFn: () => api.patch('/me/settings', { upiId: upi ?? undefined, scoreThreshold: threshold ?? undefined, contactPhone: contact?.trim() || undefined }),
+    onSuccess: () => { toast('Settings saved'); setUpi(null); setThreshold(null); setContact(null); for (const k of ['me', 'customers', 'home']) qc.invalidateQueries({ queryKey: [k] }); },
     onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not save', 'error'),
   });
 
@@ -46,7 +47,7 @@ export function SettingsPage() {
   }
 
   const th = threshold ?? me?.scoreThreshold ?? 600;
-  const dirty = upi !== null || threshold !== null;
+  const dirty = upi !== null || threshold !== null || (contact !== null && contact.trim() !== '');
 
   return (
     <main className="page">
@@ -60,7 +61,7 @@ export function SettingsPage() {
           <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
             <Qr value={tg.link} label="Telegram link for your shop" />
             <div className="stack" style={{ flex: 1, minWidth: 160 }}>
-              <p className="small">Low stock, risky udhaar warnings, pool updates and your weekly report will come here.</p>
+              <p className="small">Every udhaar and payment, customers' “I paid” messages to confirm, low stock, pool updates and your weekly report will come here.</p>
               <a className="btn primary small" href={tg.link} target="_blank" rel="noreferrer"><ExternalLink />Open Telegram</a>
             </div>
           </div>
@@ -69,6 +70,11 @@ export function SettingsPage() {
 
       <section className="sheet-card" aria-labelledby="shop">
         <h3 id="shop">Shop</h3>
+        <div className="field" id="contact">
+          <label htmlFor="cph">Your mobile number</label>
+          <input id="cph" className="input" inputMode="tel" placeholder={me?.phone ?? '10 digits'} value={contact ?? me?.contactPhone ?? ''} onChange={(e) => setContact(e.target.value)} />
+          <span className="hint">{me?.contactPhone ? 'Nearby shops and suppliers see this number in pools and on the map.' : 'Not shared yet. Add it so nearby shops can call you to pool orders.'}</span>
+        </div>
         <div className="field">
           <label htmlFor="upi">UPI ID for customer payments</label>
           <input id="upi" className="input" value={upi ?? me?.upiId ?? ''} onChange={(e) => setUpi(e.target.value)} />

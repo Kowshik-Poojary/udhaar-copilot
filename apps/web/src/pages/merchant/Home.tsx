@@ -1,14 +1,24 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import { TriangleAlert, PackageOpen, Handshake } from 'lucide-react';
-import { api } from '../../lib/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { TriangleAlert, PackageOpen, Handshake, IndianRupee, Phone, CircleCheck, X } from 'lucide-react';
+import { api, ApiError } from '../../lib/api';
+import { useMe } from '../../lib/auth';
+import { useToast } from '../../components/Toast';
 import type { Home } from '../../lib/types';
-import { rupees, rupeesWhole } from '../../lib/format';
+import { rupees, rupeesWhole, ago } from '../../lib/format';
 import { Score, SectionHead, Skeleton } from '../../components/bits';
 
 export function HomePage() {
   const { data, isLoading } = useQuery({ queryKey: ['home'], queryFn: () => api.get<Home>('/home'), refetchInterval: 15_000 });
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const claim = useMutation({
+    mutationFn: ({ id, ok }: { id: string; ok: boolean }) => api.post(`/claims/${id}/${ok ? 'confirm' : 'reject'}`),
+    onSuccess: (_d, v) => { toast(v.ok ? 'Payment recorded, receipt sent' : 'Marked as not received; customer told'); for (const k of ['home', 'customers', 'customer', 'transactions']) qc.invalidateQueries({ queryKey: [k] }); },
+    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not update the payment', 'error'),
+  });
 
   if (isLoading || !data) return <main className="page"><Skeleton h={150} /><Skeleton h={64} n={3} /></main>;
 
@@ -27,6 +37,38 @@ export function HomePage() {
         </div>
       </section>
 
+      {me && !me.contactPhone && (
+        <Link to="/m/settings#contact" className="notice indigo link-quiet">
+          <Phone size={20} />
+          <span><strong>Add your mobile number</strong>Nearby shops see it in pools and on the map, so they can call you to order together.</span>
+        </Link>
+      )}
+
+      {data.pendingClaims.length > 0 && (
+        <section className="section" aria-labelledby="claims">
+          <SectionHead title="Payments to confirm" aside="Check your UPI app first" />
+          <div className="panel">
+            <ul className="rows">
+              {data.pendingClaims.map((c) => (
+                <li key={c.id}>
+                  <div className="row" style={{ flexWrap: 'wrap' }}>
+                    <span className="lead-icon indigo"><IndianRupee size={20} /></span>
+                    <span className="main">
+                      <Link to={`/m/udhaar/${c.customerId}`} className="title link-quiet">{c.customerName} paid {rupees(c.amount)}?</Link>
+                      <span className="meta">Said so on Telegram {ago(c.createdAt)}</span>
+                    </span>
+                    <span className="composer-row">
+                      <button className="btn primary small" disabled={claim.isPending} onClick={() => claim.mutate({ id: c.id, ok: true })}><CircleCheck />Received</button>
+                      <button className="icon-btn" aria-label="Not received" disabled={claim.isPending} onClick={() => claim.mutate({ id: c.id, ok: false })}><X size={18} /></button>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
       <section className="section" aria-labelledby="attn">
         <SectionHead title="Needs your attention" aside={attention ? `${attention} items` : undefined} />
         {attention === 0 ? (
@@ -39,7 +81,7 @@ export function HomePage() {
                   <Link to={`/m/udhaar/${c.id}`} className="row">
                     <span className="lead-icon risky"><TriangleAlert size={20} /></span>
                     <span className="main">
-                      <span className="title">{c.name} owes {rupees(c.outstanding)}</span>
+                      <span className="title">{c.name} owes {rupees(c.totalDue)}</span>
                       <span className="meta risky">{c.credit.reasons[0]}</span>
                     </span>
                     <span className="end"><Score score={c.credit.score} band={c.credit.band} /></span>

@@ -145,3 +145,16 @@ Vite dev server proxies `/api` to Express on :4000.
 ## Left to the builder
 
 Exact component styling, copy, chart choices, seed names, file-level structure within the above layout, retry/backoff details.
+
+## Addendum (2026-11-29): round two
+
+Eight changes requested after the first build. The user asked me to decide details without questions; each decision is marked.
+
+1. **Customer chooses the repayment amount.** Dues reminders carry two Telegram buttons: "Paid in full ₹X" and "Pay a smaller amount". The customer can also send just a number ("300", "/pay 300") at any time. The bot replies with a UPI QR for exactly that amount and an "I've paid ₹300" button, which creates a **Payment Claim**. *Decision:* a claim changes nothing until the merchant confirms it, from the merchant bot ("Received" / "Not received") or in the app (Home, and the customer page), because UPI gives the app no proof of payment. Amounts must be between ₹1 and the Total Due; pressing "I've paid" twice for the same amount does not create a second claim; only the chat linked to that customer can claim, and only the chat linked to that shop can confirm.
+2. **Udhaar updates on the merchant bot:** every udhaar bill (with the new balance and score, plus a risk warning when below the threshold) and every payment (with the receipt number and new balance).
+3. **Merchant contact numbers.** Each shop has a contact number, normalised to 10 digits. It is shown to nearby shops (list and map), to pool participants (tap to call), and to suppliers on each delivery drop. *Decision:* the demo shop (Sharma) starts without one, so Home shows the prompt to add it; other seeded shops use their login number.
+4. **Stock editing.** Merchants edit every field of an item and can remove it (past invoices keep their own name and price). Suppliers now have stock on hand per product: editable on the catalogue; accepting a pooled order needs enough stock and reserves it. *Decision:* a supplier product with any pooled orders cannot be deleted (set stock to 0 instead).
+5. **Customer told about every udhaar entry** as part of the invoice (item lines, due date, interest note, Total Due).
+6. **Invoices and receipts.** Bills carry a per-shop invoice number and payments a per-shop receipt number. The customer gets an invoice after every bill they are named on (cash, UPI or udhaar) and a receipt after every payment. A Transactions view lists every customer's bills and payments, newest first, searchable by name or invoice number, with expandable item lines; each customer page shows their own.
+7. **All customer details:** mobile (call or WhatsApp), address, customer since, total bought and bill count, udhaar taken, paid back, last payment, Telegram status and credit limit, all editable; an empty mobile or address clears it.
+8. **Interest.** A monthly rate per customer, 0% by default, 0–5% allowed. The model is in ADR 0003. *Decision on the rule-based suggestion:* no repayment history 0%; score ≥ 750 0%; good (700–749) 1%; watch 1.5%; risky 2%. The merchant applies it with one tap or picks another rate.

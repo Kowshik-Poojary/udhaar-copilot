@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { UserPlus, Search, Send } from 'lucide-react';
+import { UserPlus, Search, Send, Users, ReceiptText } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import type { Band, CustomerSummary } from '../../lib/types';
-import { rupees } from '../../lib/format';
+import { rupees, phoneText, ago } from '../../lib/format';
 import { Score, Skeleton, Empty } from '../../components/bits';
 import { useToast } from '../../components/Toast';
+import { TransactionList } from '../../components/ledger';
 
 type Filter = 'all' | Band;
 
@@ -20,9 +21,11 @@ export function UdhaarPage() {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [tab, setTab] = useState<'customers' | 'transactions'>('customers');
 
   const add = useMutation({
-    mutationFn: () => api.post<{ id: string }>('/customers', { name, phone: phone || undefined }),
+    mutationFn: () => api.post<{ id: string }>('/customers', { name, phone: phone.trim() || undefined, address: address.trim() || undefined }),
     onSuccess: (c) => { qc.invalidateQueries({ queryKey: ['customers'] }); toast(`${name} added`); nav(`/m/udhaar/${c.id}`); },
     onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not add customer', 'error'),
   });
@@ -36,15 +39,16 @@ export function UdhaarPage() {
     for (const x of data ?? []) { c.all++; c[x.credit.band]++; }
     return c;
   }, [data]);
-  const list = (data ?? []).filter((c) => (filter === 'all' || c.credit.band === filter) && c.name.toLowerCase().includes(q.toLowerCase()));
-  const outstanding = (data ?? []).reduce((s, c) => s + c.outstanding, 0);
+  const list = (data ?? []).filter((c) => (filter === 'all' || c.credit.band === filter) && (c.name.toLowerCase().includes(q.toLowerCase()) || (c.phone ?? '').includes(q.replace(/\s/g, ''))));
+  const outstanding = (data ?? []).reduce((s, c) => s + c.totalDue, 0);
+  const interest = (data ?? []).reduce((s, c) => s + c.interestDue, 0);
 
   return (
     <main className="page">
       <section className="plate haldi" aria-label="Total udhaar outstanding">
         <div className="plate-label">Udhaar outstanding</div>
         <span className="plate-num">{rupees(outstanding)}</span>
-        <div className="plate-sub">across {counts.all} customers, {counts.risky} past your risk line</div>
+        <div className="plate-sub">across {counts.all} customers, {counts.risky} past your risk line{interest > 0 ? `, incl. ${rupees(interest)} interest` : ''}</div>
       </section>
 
       <div className="split">
@@ -57,17 +61,24 @@ export function UdhaarPage() {
           <h3>New customer</h3>
           <div className="form-grid">
             <div className="field"><label htmlFor="cn">Name</label><input id="cn" className="input" value={name} onChange={(e) => setName(e.target.value)} required /></div>
-            <div className="field"><label htmlFor="cp">Phone</label><input id="cp" className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+            <div className="field"><label htmlFor="cp">Mobile</label><input id="cp" className="input" inputMode="tel" placeholder="10 digits" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+            <div className="field span"><label htmlFor="ca">Address</label><input id="ca" className="input" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
           </div>
-          <p className="hint">Starts with a ₹5,000 credit limit. You can change it later.</p>
+          <p className="hint">Starts with a ₹5,000 credit limit and no interest. You can change both later.</p>
           <button className="btn primary" disabled={!name || add.isPending}>Add customer</button>
         </form>
       )}
 
+      <div className="segmented" role="group" aria-label="Show">
+        <button aria-pressed={tab === 'customers'} onClick={() => setTab('customers')}><Users />Customers</button>
+        <button aria-pressed={tab === 'transactions'} onClick={() => setTab('transactions')}><ReceiptText />Transactions</button>
+      </div>
+
+      {tab === 'transactions' ? <TransactionList /> : <>
       <div className="field">
         <div style={{ position: 'relative' }}>
           <Search size={18} style={{ position: 'absolute', left: 14, top: 15, color: 'var(--ink-3)' }} />
-          <input className="input" style={{ paddingLeft: 40 }} placeholder="Search customers" aria-label="Search customers" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input" style={{ paddingLeft: 40 }} placeholder="Search by name or mobile" aria-label="Search customers" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
       <div className="chip-row" role="group" aria-label="Filter by credit band">
@@ -89,9 +100,10 @@ export function UdhaarPage() {
                   <span className="main">
                     <span className="title">{c.name}</span>
                     <span className={`meta ${c.credit.band === 'good' ? '' : c.credit.band}`}>{c.credit.reasons[0]}</span>
+                    <span className="meta">{[c.phone ? phoneText(c.phone) : 'No phone', c.lastActivityAt ? `last seen ${ago(c.lastActivityAt)}` : null, c.interestRateBps ? `${c.interestRateBps / 100}% interest` : null].filter(Boolean).join(', ')}</span>
                   </span>
                   <span className="end">
-                    <span className="amount">{c.outstanding ? rupees(c.outstanding) : 'Clear'}</span>
+                    <span className="amount">{c.totalDue ? rupees(c.totalDue) : 'Clear'}</span>
                     <Score score={c.credit.score} band={c.credit.band} />
                   </span>
                 </Link>
@@ -100,6 +112,7 @@ export function UdhaarPage() {
           </ul>
         </div>
       )}
+      </>}
     </main>
   );
 }

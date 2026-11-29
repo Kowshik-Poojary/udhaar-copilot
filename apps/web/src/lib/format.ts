@@ -33,3 +33,12 @@ export function dueLabel(e: { dueAt: number; remaining: number; settledAt: numbe
   if (d <= 3) return { text: d === 0 ? 'Due today' : `Due in ${d} d`, tone: 'watch' as const };
   return { text: `Due ${shortDate(e.dueAt)}`, tone: 'quiet' as const };
 }
+
+/** 9876543210 → 98765 43210 */
+export const phoneText = (p: string) => (p.length === 10 ? `${p.slice(0, 5)} ${p.slice(5)}` : p);
+export const telHref = (p: string) => `tel:+91${p}`;
+export const waHref = (p: string, text?: string) => `https://wa.me/91${p}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+/** Monthly rate in basis points → "1.5% a month". */
+export const rateText = (bps: number) => (bps === 0 ? 'No interest' : `${(bps / 100).toString()}% a month`);
+const longFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+export const longDate = (t: number) => longFmt.format(t);

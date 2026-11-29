@@ -3,12 +3,13 @@ import { useLocation } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MapContainer, TileLayer, Marker, Popup, Circle } from 'react-leaflet';
 import L from 'leaflet';
-import { Handshake, Plus, Lock, Store } from 'lucide-react';
+import { Handshake, Plus, Lock, Store, Phone } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { useMe } from '../../lib/auth';
 import type { Home, NearbyMerchant, Pool, SupplierProduct } from '../../lib/types';
-import { rupees, rupeesWhole, closesIn } from '../../lib/format';
+import { rupees, rupeesWhole, closesIn, phoneText, telHref } from '../../lib/format';
 import { SectionHead, Skeleton, Empty } from '../../components/bits';
+import { ContactLinks } from '../../components/ledger';
 import { useToast } from '../../components/Toast';
 
 const pin = (cls: string) => L.divIcon({ className: '', html: `<div class="map-pin ${cls}"></div>`, iconSize: [22, 22], iconAnchor: [11, 11] });
@@ -122,7 +123,9 @@ function PoolCard({ pool: p, highlight }: { pool: Pool; highlight: boolean }) {
       </div>
 
       <div className="pill-list" aria-label="Shops in this pool">
-        {p.participants.map((s) => <span key={s.shopName} className={`pill ${s.isMe ? 'me' : ''}`}>{s.isMe ? 'You' : s.shopName}, {s.qty}</span>)}
+        {p.participants.map((s) => s.isMe || !s.phone
+          ? <span key={s.shopName} className={`pill ${s.isMe ? 'me' : ''}`}>{s.isMe ? 'You' : s.shopName}, {s.qty}</span>
+          : <a key={s.shopName} className="pill call" href={telHref(s.phone)} aria-label={`Call ${s.shopName}, ${phoneText(s.phone)}`}><Phone size={12} />{s.shopName}, {s.qty}</a>)}
       </div>
 
       {p.myShare && (
@@ -195,6 +198,7 @@ function NearbyMap({ me, nearby, onPool }: { me: ReturnType<typeof useMe>['data'
               <Popup>
                 <strong>{m.name}</strong><br />{m.distanceKm} km away<br />
                 <span style={{ color: '#66625a' }}>{m.categories.join(', ')}</span>
+                {m.phone && <><br /><a href={telHref(m.phone)}>Call {phoneText(m.phone)}</a></>}
                 {m.openPools.map((p) => <div key={p.id} style={{ marginTop: 6 }}><button className="btn primary small" onClick={() => onPool(p.id)}>Join {p.name} pool</button></div>)}
               </Popup>
             </Marker>
@@ -210,7 +214,8 @@ function NearbyMap({ me, nearby, onPool }: { me: ReturnType<typeof useMe>['data'
                 <span className={`lead-icon ${m.openPools.length ? 'good' : 'indigo'}`}><Store size={20} /></span>
                 <span className="main">
                   <span className="title">{m.name}</span>
-                  <span className="meta">{m.distanceKm} km, {m.address}</span>
+                  <span className="meta">{m.distanceKm} km, {m.address}{m.ownerName ? `, ${m.ownerName}` : ''}</span>
+                  <ContactLinks phone={m.phone} name={m.name} message={`Namaste, main ${me.name} se. Kya hum saath mein stock order karein?`} />
                   <span className="pill-list" style={{ marginTop: 6 }}>{m.categories.map((c) => <span key={c} className="pill">{c}</span>)}</span>
                   {m.openPools.map((p) => <button key={p.id} className="btn ghost pool small" style={{ alignSelf: 'flex-start', marginTop: 4, paddingLeft: 0 }} onClick={() => onPool(p.id)}><Handshake size={16} />{p.name} pool, {closesIn(p.closesAt)}</button>)}
                 </span>

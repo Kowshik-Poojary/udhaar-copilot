@@ -1,31 +1,41 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, Copy, ExternalLink, Send, CircleCheck } from 'lucide-react';
+import { ChevronLeft, Copy, ExternalLink, Send, CircleCheck, Pencil, Percent, X } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import type { CustomerDetail } from '../../lib/types';
-import { rupees, shortDate, dueLabel } from '../../lib/format';
+import { rupees, shortDate, longDate, dueLabel, rateText, ago } from '../../lib/format';
 import { Qr, SectionHead, Skeleton, bandLabel } from '../../components/bits';
+import { ContactLinks, TransactionList } from '../../components/ledger';
 import { useToast } from '../../components/Toast';
+
+const RATES = [0, 50, 100, 150, 200, 250, 300];
 
 export function CustomerPage() {
   const { id = '' } = useParams();
   const qc = useQueryClient();
   const toast = useToast();
-  const { data: c, isLoading } = useQuery({ queryKey: ['customer', id], queryFn: () => api.get<CustomerDetail>(`/customers/${id}`), refetchInterval: (q) => (q.state.data?.telegramLinked ? false : 5000) });
+  const { data: c, isLoading } = useQuery({ queryKey: ['customer', id], queryFn: () => api.get<CustomerDetail>(`/customers/${id}`), refetchInterval: 8000 });
   const [amount, setAmount] = useState('');
   const [mode, setMode] = useState<'cash' | 'upi'>('upi');
-  const [limit, setLimit] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
-  const refresh = () => { for (const k of ['customer', 'customers', 'home', 'notifications']) qc.invalidateQueries({ queryKey: [k] }); };
+  const refresh = () => { for (const k of ['customer', 'customers', 'home', 'notifications', 'transactions']) qc.invalidateQueries({ queryKey: [k] }); };
+  const fail = (fallback: string) => (e: unknown) => toast(e instanceof ApiError ? e.message : fallback, 'error');
   const pay = useMutation({
     mutationFn: () => api.post('/payments/confirm', { customerId: id, amount: Math.round(Number(amount) * 100), mode }),
-    onSuccess: () => { toast(`${rupees(Math.round(Number(amount) * 100))} recorded`); setAmount(''); refresh(); },
-    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not record payment', 'error'),
+    onSuccess: () => { toast(`${rupees(Math.round(Number(amount) * 100))} recorded, receipt sent`); setAmount(''); refresh(); },
+    onError: fail('Could not record payment'),
   });
-  const saveLimit = useMutation({
-    mutationFn: () => api.patch(`/customers/${id}`, { creditLimit: Math.round(Number(limit) * 100) }),
-    onSuccess: () => { toast('Credit limit updated'); setLimit(null); refresh(); },
+  const setRate = useMutation({
+    mutationFn: (interestRateBps: number) => api.patch(`/customers/${id}`, { interestRateBps }),
+    onSuccess: (_d, bps) => { toast(bps ? `Interest set to ${rateText(bps)}` : 'Interest turned off'); refresh(); },
+    onError: fail('Could not change the rate'),
+  });
+  const claim = useMutation({
+    mutationFn: ({ claimId, ok }: { claimId: string; ok: boolean }) => api.post(`/claims/${claimId}/${ok ? 'confirm' : 'reject'}`),
+    onSuccess: (_d, v) => { toast(v.ok ? 'Payment recorded, receipt sent' : 'Marked as not received; customer told'); refresh(); },
+    onError: fail('Could not update the payment'),
   });
   const remind = useMutation({
     mutationFn: () => api.post<{ count: number }>('/notifications/run/dues', { customerId: id }),
@@ -36,7 +46,8 @@ export function CustomerPage() {
 
   const util = c.creditLimit ? Math.min(1, c.outstanding / c.creditLimit) : 0;
   const amountPaise = Math.round(Number(amount) * 100);
-  const payInvalid = !(amountPaise > 0) || amountPaise > c.outstanding;
+  const payInvalid = !(amountPaise > 0) || amountPaise > c.totalDue;
+  const sug = c.interest.suggestion;
 
   return (
     <main className="page">
@@ -50,8 +61,8 @@ export function CustomerPage() {
           </div>
           <div style={{ textAlign: 'right' }}>
             <div className="plate-label">{bandLabel(c.credit.band)}</div>
-            <div style={{ font: '600 30px/1 var(--font-plate)', paddingTop: 6 }}>{rupees(c.outstanding)}</div>
-            <div className="plate-sub">owed</div>
+            <div style={{ font: '600 30px/1 var(--font-plate)', paddingTop: 6 }}>{rupees(c.totalDue)}</div>
+            <div className="plate-sub">{c.interest.due > 0 ? `owed, incl. ${rupees(c.interest.due)} interest` : 'owed'}</div>
           </div>
         </div>
         <ul style={{ margin: '10px 0 0', paddingLeft: 18, color: 'var(--plate-label)', fontSize: 15 }}>
@@ -59,25 +70,70 @@ export function CustomerPage() {
         </ul>
       </section>
 
-      <section className="sheet-card" aria-labelledby="limit">
+      {c.claims.length > 0 && (
+        <section className="notice indigo" aria-label="Payments to confirm">
+          <div className="stack" style={{ gap: 8, flex: 1 }}>
+            {c.claims.map((cl) => (
+              <div key={cl.id} className="split" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <span><strong>{c.name.split(' ')[0]} says they paid {rupees(cl.amount)} by UPI</strong>Sent on Telegram {ago(cl.createdAt)}. Check your UPI app first.</span>
+                <span className="composer-row">
+                  <button className="btn primary small" disabled={claim.isPending} onClick={() => claim.mutate({ claimId: cl.id, ok: true })}><CircleCheck />Received</button>
+                  <button className="btn ghost small" disabled={claim.isPending} onClick={() => claim.mutate({ claimId: cl.id, ok: false })}><X />Not received</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {editing ? <EditCustomer c={c} onDone={() => { setEditing(false); refresh(); }} /> : (
+        <section className="sheet-card" aria-labelledby="details">
+          <div className="split">
+            <h3 id="details">Details</h3>
+            <button className="btn ghost small" onClick={() => setEditing(true)}><Pencil />Edit</button>
+          </div>
+          <ContactLinks phone={c.phone} name={c.name} />
+          <dl className="kv">
+            <dt>Address</dt><dd>{c.address || <span className="muted">Not added</span>}</dd>
+            <dt>Customer since</dt><dd>{longDate(c.createdAt)}</dd>
+            <dt>Total bought</dt><dd>{rupees(c.stats.lifetimeSpend)} in {c.stats.billCount} bills</dd>
+            <dt>Udhaar taken</dt><dd>{rupees(c.stats.udhaarTaken)}</dd>
+            <dt>Paid back</dt><dd>{rupees(c.stats.repaid)}</dd>
+            <dt>Last payment</dt><dd>{c.stats.lastPaymentAt ? shortDate(c.stats.lastPaymentAt) : 'Never'}</dd>
+            <dt>Telegram</dt><dd>{c.telegramLinked ? 'Linked' : 'Not linked'}</dd>
+          </dl>
+          <div>
+            <div className="split small"><span className="strong">Credit limit {rupees(c.creditLimit)}</span><span className="muted">{Math.round((c.creditLimit ? c.outstanding / c.creditLimit : 0) * 100)}% used</span></div>
+            <div className={`meter ${util > 0.8 ? 'risky' : util > 0.5 ? 'watch' : ''}`} role="meter" aria-valuenow={Math.round(util * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Credit used">
+              <span style={{ width: `${util * 100}%` }} />
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="sheet-card" aria-labelledby="interest">
         <div className="split">
-          <h3 id="limit">Credit limit {rupees(c.creditLimit)}</h3>
-          {limit === null ? <button className="btn ghost small" onClick={() => setLimit(String(c.creditLimit / 100))}>Change</button> : null}
+          <h3 id="interest">Interest: {rateText(c.interest.rateBps)}</h3>
+          {c.interest.due > 0 && <span className="status watch">{rupees(c.interest.due)} due</span>}
         </div>
-        <div className={`meter ${util > 0.8 ? 'risky' : util > 0.5 ? 'watch' : ''}`} role="meter" aria-valuenow={Math.round(util * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Credit used">
-          <span style={{ width: `${util * 100}%` }} />
-        </div>
-        <span className="small muted">{Math.round((c.creditLimit ? c.outstanding / c.creditLimit : 0) * 100)}% used{c.phone ? `, phone ${c.phone}` : ''}</span>
-        {limit !== null && (
-          <form className="composer-row" onSubmit={(e) => { e.preventDefault(); saveLimit.mutate(); }}>
-            <input className="input" inputMode="numeric" aria-label="New credit limit in rupees" value={limit} onChange={(e) => setLimit(e.target.value)} />
-            <button className="btn primary small" disabled={!(Number(limit) > 0)}>Save</button>
-            <button type="button" className="btn ghost small" onClick={() => setLimit(null)}>Cancel</button>
-          </form>
+        <p className="small muted">Charged only on udhaar past its due date, as simple interest. A new rate applies from today; it never re-prices the past.</p>
+        {sug.rateBps !== c.interest.rateBps && (
+          <div className="suggest">
+            <Percent size={18} />
+            <span className="small"><strong>Suggested {rateText(sug.rateBps).toLowerCase()}</strong>{sug.reason}</span>
+            <button className="btn secondary small" disabled={setRate.isPending} onClick={() => setRate.mutate(sug.rateBps)}>Use {sug.rateBps / 100}%</button>
+          </div>
         )}
+        <div className="chip-row" role="group" aria-label="Monthly interest rate" style={{ flexWrap: 'wrap' }}>
+          {RATES.map((r) => (
+            <button key={r} className="chip" aria-pressed={c.interest.rateBps === r} disabled={setRate.isPending} onClick={() => setRate.mutate(r)}>
+              {r === 0 ? '0%' : `${r / 100}%`}
+            </button>
+          ))}
+        </div>
       </section>
 
-      {c.outstanding > 0 && (
+      {c.totalDue > 0 && (
         <form className="sheet-card" onSubmit={(e) => { e.preventDefault(); pay.mutate(); }} aria-labelledby="pay">
           <h3 id="pay">Record a payment</h3>
           <div className="composer-row">
@@ -87,26 +143,30 @@ export function CustomerPage() {
               <button type="button" aria-pressed={mode === 'cash'} onClick={() => setMode('cash')}>Cash</button>
             </div>
           </div>
-          {amount && amountPaise > c.outstanding && <p className="error-text">{c.name} only owes {rupees(c.outstanding)}.</p>}
+          {amount && amountPaise > c.totalDue && <p className="error-text">{c.name} only owes {rupees(c.totalDue)}.</p>}
+          <span className="hint">Any amount works. Interest is settled first, then the oldest udhaar. A receipt goes to {c.name.split(' ')[0]} on Telegram.</span>
           <div className="split">
-            <button type="button" className="btn ghost small" onClick={() => setAmount(String(c.outstanding / 100))}>Full amount {rupees(c.outstanding)}</button>
+            <button type="button" className="btn ghost small" onClick={() => setAmount(String(c.totalDue / 100))}>Full amount {rupees(c.totalDue)}</button>
             <button className="btn primary" disabled={payInvalid || pay.isPending}><CircleCheck />Record</button>
           </div>
         </form>
       )}
 
       <section className="sheet-card" aria-labelledby="tg">
-        <h3 id="tg">{c.telegramLinked ? 'Telegram reminders are on' : 'Connect on Telegram'}</h3>
+        <h3 id="tg">{c.telegramLinked ? 'Telegram is on' : 'Connect on Telegram'}</h3>
         {c.telegramLinked ? (
-          <div className="split">
-            <span className="status good"><CircleCheck size={14} />Linked</span>
-            <button className={`btn secondary small ${remind.isPending ? 'loading' : ''}`} onClick={() => remind.mutate()}><Send />Send dues reminder now</button>
-          </div>
+          <>
+            <p className="small muted">{c.name.split(' ')[0]} gets an invoice for every bill, a receipt for every payment, and due-date reminders where they can choose how much to pay.</p>
+            <div className="split">
+              <span className="status good"><CircleCheck size={14} />Linked</span>
+              <button className={`btn secondary small ${remind.isPending ? 'loading' : ''}`} onClick={() => remind.mutate()}><Send />Send dues reminder now</button>
+            </div>
+          </>
         ) : (
           <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
             <Qr value={c.telegramLink} label={`Telegram link for ${c.name}`} />
             <div className="stack" style={{ flex: 1, minWidth: 160 }}>
-              <p className="small">Ask {c.name.split(' ')[0]} to scan this, or send the link. They get due-date reminders with a UPI QR and can check their balance any time.</p>
+              <p className="small">Ask {c.name.split(' ')[0]} to scan this, or send the link. They get invoices, receipts and due-date reminders, and can pay any amount by UPI.</p>
               <button className="btn secondary small" onClick={() => { navigator.clipboard.writeText(c.telegramLink); toast('Link copied'); }}><Copy />Copy link</button>
               <a className="btn ghost small" href={c.telegramLink} target="_blank" rel="noreferrer"><ExternalLink />Open in Telegram</a>
             </div>
@@ -120,12 +180,13 @@ export function CustomerPage() {
           <ul className="rows">
             {c.entries.map((e) => {
               const d = dueLabel(e);
+              const left = e.remaining && e.remaining < e.amount ? `, ${rupees(e.remaining)} left` : '';
               return (
                 <li key={e.id}>
                   <div className="row">
                     <span className="main">
                       <span className="title">{rupees(e.amount)}</span>
-                      <span className="meta">Taken {shortDate(e.takenAt)}{e.remaining && e.remaining < e.amount ? `, ${rupees(e.remaining)} left` : ''}</span>
+                      <span className="meta">Taken {shortDate(e.takenAt)}{left}{e.interestDue > 0 ? `, ${rupees(e.interestDue)} interest` : ''}</span>
                     </span>
                     <span className={`status ${d.tone}`}>{d.text}</span>
                   </div>
@@ -136,18 +197,37 @@ export function CustomerPage() {
         </div>
       </section>
 
-      {c.payments.length > 0 && (
-        <section className="section" aria-labelledby="pays">
-          <SectionHead title="Payments received" />
-          <div className="panel">
-            <ul className="rows">
-              {c.payments.slice(0, 12).map((p) => (
-                <li key={p.id}><div className="row"><span className="main"><span className="title">{rupees(p.amount)}</span><span className="meta">{shortDate(p.createdAt)} by {p.mode.toUpperCase()}</span></span></div></li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
+      <section className="section" aria-labelledby="hist">
+        <SectionHead title="Invoices and receipts" />
+        <TransactionList customerId={c.id} />
+      </section>
     </main>
+  );
+}
+
+function EditCustomer({ c, onDone }: { c: CustomerDetail; onDone: () => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ name: c.name, phone: c.phone ?? '', address: c.address ?? '', limit: String(c.creditLimit / 100) });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const save = useMutation({
+    mutationFn: () => api.patch(`/customers/${c.id}`, { name: f.name, phone: f.phone.trim(), address: f.address.trim(), creditLimit: Math.round(Number(f.limit) * 100) }),
+    onSuccess: () => { toast('Details saved'); onDone(); },
+    onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not save', 'error'),
+  });
+  return (
+    <form className="sheet-card" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} aria-labelledby="edit">
+      <h3 id="edit">Edit details</h3>
+      <div className="form-grid">
+        <div className="field span"><label htmlFor="en">Name</label><input id="en" className="input" value={f.name} onChange={set('name')} required /></div>
+        <div className="field"><label htmlFor="ep">Mobile</label><input id="ep" className="input" inputMode="tel" placeholder="10 digits" value={f.phone} onChange={set('phone')} /></div>
+        <div className="field"><label htmlFor="el">Credit limit ₹</label><input id="el" className="input" inputMode="numeric" value={f.limit} onChange={set('limit')} /></div>
+        <div className="field span"><label htmlFor="ea">Address</label><input id="ea" className="input" value={f.address} onChange={set('address')} /></div>
+      </div>
+      <span className="hint">Leave mobile or address empty to remove it.</span>
+      <div className="split">
+        <button type="button" className="btn ghost small" onClick={onDone}>Cancel</button>
+        <button className="btn primary" disabled={!f.name || !(Number(f.limit) > 0) || save.isPending}>Save details</button>
+      </div>
+    </form>
   );
 }

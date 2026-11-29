@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Truck, PackageCheck, CircleCheck, Ban, Inbox } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import type { PoolStatus, SupplierOrder } from '../../lib/types';
-import { rupees, closesIn, ago } from '../../lib/format';
+import { rupees, closesIn, ago, phoneText, telHref } from '../../lib/format';
 import { Skeleton, Empty } from '../../components/bits';
 import { useToast } from '../../components/Toast';
 
@@ -73,7 +73,7 @@ export function OrdersPage() {
                 <thead><tr><th>Drop at</th><th className="num">Qty</th></tr></thead>
                 <tbody>
                   {o.drops.map((d) => (
-                    <tr key={d.shopName}><td><div className="strong">{d.shopName}</div><div className="small muted">{d.address}</div></td><td className="num strong">{d.qty}</td></tr>
+                    <tr key={d.shopName}><td><div className="strong">{d.shopName}</div><div className="small muted">{d.address}</div>{d.phone && <a className="small" href={telHref(d.phone)}>Call {phoneText(d.phone)}</a>}</td><td className="num strong">{d.qty}</td></tr>
                   ))}
                 </tbody>
               </table>

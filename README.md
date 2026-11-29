@@ -5,10 +5,13 @@ An AI business partner for small Paytm merchants (kirana stores). It is built fo
 | Feature | What the merchant gets |
 |---|---|
 | **Udhaar ledger + Credit Score** | A record of every buy-now-pay-later purchase. Each customer gets a 300–900 score (modelled on CIBIL, but our own) with the reason behind it. A red warning and a Telegram alert fire when you give udhaar to someone below *your* threshold. The score warns but never blocks. |
+| **Interest (optional)** | 0% by default. The merchant can set a monthly rate per customer; the app suggests one from the score (750+ → 0%, good → 1%, watch → 1.5%, risky → 2%). Simple interest, only after the due date, never charged backwards ([ADR 0003](docs/adr/0003-interest-is-simple-and-locked-in.md)). |
+| **Customers and transactions** | Full customer profiles (mobile with call/WhatsApp, address, lifetime spend, udhaar taken and repaid), numbered invoices and receipts, and a Transactions view across all customers. |
 | **Voice + text billing** | Hold the mic and say "do kilo chawal, ek Parle-G, Ramesh ke udhaar mein". ElevenLabs transcribes it, a Groq tool-calling agent builds a **draft** bill, and ElevenLabs speaks the reply back. Nothing is saved until you tap Confirm. |
-| **Pooled stock orders** | Join or start a pool with shops within 5 km. The combined quantity unlocks the supplier's bulk tier for everyone, and delivery is split by quantity. Each merchant sees only their own Share; the supplier sees the whole order. |
-| **Nearby shops map** | A Leaflet/OpenStreetMap map of shops within 5 km showing the *categories* they stock (never their prices or quantities), with their open pools. |
-| **Telegram notifications** | Customers (`@udhaar_customer_bot`) get dues reminders with a UPI QR, payment receipts and `/balance`. Merchants (`@udhaar_merchant_bot`) get low-stock alerts with a "join this pool, save ₹X" nudge, risky-udhaar warnings, pool updates, and weekly/monthly reports written by Groq. |
+| **Pooled stock orders** | Join or start a pool with shops within 5 km. The combined quantity unlocks the supplier's bulk tier for everyone, and delivery is split by quantity. Each merchant sees only their own Share; the supplier sees the whole order. Every participant's phone number is one tap away. |
+| **Nearby shops map** | A Leaflet/OpenStreetMap map and list of shops within 5 km showing the *categories* they stock (never their prices or quantities), their contact number, and their open pools. |
+| **Stock editing** | Merchants edit or remove any item. Suppliers keep stock on hand per product; accepting a pooled order needs enough stock and reserves it. |
+| **Telegram notifications** | Customers (`@udhaar_customer_bot`) get an invoice after every bill, a receipt after every payment, `/balance`, and dues reminders where they **choose how much to repay**: they send an amount, get a UPI QR for it, and press "I've paid". Merchants (`@udhaar_merchant_bot`) get every udhaar and payment update, "Received / Not received" buttons for those claims, low-stock alerts with a "join this pool, save ₹X" nudge, pool updates, and weekly/monthly reports written by Groq. |
 
 ## Run it
 
@@ -43,10 +46,11 @@ The bots use long polling, so no public URL is needed. Only one server process m
 1. Log in as **Sharma Kirana Store**. Home shows today's sales, two risky customers, and three low items. Two of those items carry a "join the pool, save ₹…" suggestion.
 2. **Bill** tab: hold the mic and say *"do kilo chawal aur ek tel, Ramesh ke udhaar mein"*. The draft fills in, Ramesh's red score plate appears, and the confirm button turns into "Give udhaar anyway". Confirm, and a Telegram alert arrives if the shop is linked.
 3. Say *"Anita ne 300 rupaye diye"* and the agent switches to a payment draft. Confirm, and Anita gets a receipt on Telegram.
-4. **Udhaar** tab, then Ramesh: open the score reasons, the ledger with overdue entries, and the Telegram QR.
-5. **Pools** tab: join the Parle-G pool with 130 packs. The total crosses 500 and everyone gets 10% off. Your Share and savings update. **Nearby shops** shows the map.
-6. Log in as **Shree Balaji Distributors**: accept the waiting Sunflower Oil order, then dispatch and deliver it. On delivery the stock lands in each shop's inventory.
-7. **Settings**, then *Weekly AI report*, then **Send now**: Groq writes a Hinglish summary from the real numbers.
+4. **Udhaar** tab, then Ramesh: the score reasons, full details, the ledger with overdue entries, and the Telegram QR. Under **Interest**, tap *Use 2%* on the suggestion. Open **Suresh** to see interest already building at 2%. Switch the Udhaar tab to **Transactions** for every customer's invoices and receipts.
+5. With a customer linked on Telegram, press *Send dues reminder now*. On the phone, tap **✏️ Kam amount dena hai** (pay a smaller amount), send `200`, scan the QR, press **✅ Maine ₹200 pay kar diye**. The merchant bot shows **Mil gaye / Nahi mile** (Home shows *Received*); confirm, and the customer gets Receipt #… with the new balance.
+6. **Pools** tab: join the Parle-G pool with 130 packs. The total crosses 500 and everyone gets 10% off. Your Share and savings update. **Nearby shops** shows the map.
+7. Log in as **Shree Balaji Distributors**: check stock on the **Catalogue** tab, then accept the waiting Sunflower Oil order, then dispatch and deliver it. On delivery the stock lands in each shop's inventory.
+8. **Settings**: add your mobile number (Home prompts for it), then *Weekly AI report*, then **Send now**: Groq writes a Hinglish summary from the real numbers.
 
 ## Architecture
 

@@ -23,6 +23,7 @@ export const api = {
   get: <T>(p: string) => request<T>('GET', p),
   post: <T>(p: string, b?: unknown) => request<T>('POST', p, b ?? {}),
   patch: <T>(p: string, b: unknown) => request<T>('PATCH', p, b),
+  del: <T>(p: string) => request<T>('DELETE', p),
 };
 
 /** Fetch TTS audio; resolves null when the server had nothing to say (204) or failed. */
