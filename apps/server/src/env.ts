@@ -1,0 +1,17 @@
+export const env = {
+  port: Number(process.env.PORT ?? 4000),
+  databasePath: process.env.DATABASE_PATH ?? './data/udhaar.db',
+  jwtSecret: process.env.JWT_SECRET ?? 'udhaar-dev-secret-change-me',
+  demoOtp: process.env.DEMO_OTP ?? '1234',
+  groqKey: process.env.GROQ_API_KEY ?? '',
+  groqModel: process.env.GROQ_MODEL ?? 'openai/gpt-oss-120b',
+  groqSttModel: process.env.GROQ_STT_MODEL ?? 'whisper-large-v3-turbo',
+  elevenKey: process.env.ELEVENLABS_API_KEY ?? '',
+  elevenVoiceId: process.env.ELEVENLABS_VOICE_ID ?? 'JBFqnCBsd6RMkjVDRZzb',
+  merchantBotToken: process.env.TELEGRAM_MERCHANT_BOT_TOKEN ?? '',
+  merchantBotUsername: process.env.TELEGRAM_MERCHANT_BOT_USERNAME ?? 'udhaar_merchant_bot',
+  customerBotToken: process.env.TELEGRAM_CUSTOMER_BOT_TOKEN ?? '',
+  customerBotUsername: process.env.TELEGRAM_CUSTOMER_BOT_USERNAME ?? 'udhaar_customer_bot',
+  telegramDisabled: process.env.TELEGRAM_DISABLED === '1' || process.env.NODE_ENV === 'test',
+  schedulerDisabled: process.env.SCHEDULER_DISABLED === '1' || process.env.NODE_ENV === 'test',
+};
