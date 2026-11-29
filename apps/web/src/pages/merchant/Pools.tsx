@@ -212,7 +212,7 @@ function NearbyMap({ me, nearby, onPool }: { me: ReturnType<typeof useMe>['data'
                   <span className="title">{m.name}</span>
                   <span className="meta">{m.distanceKm} km, {m.address}</span>
                   <span className="pill-list" style={{ marginTop: 6 }}>{m.categories.map((c) => <span key={c} className="pill">{c}</span>)}</span>
-                  {m.openPools.map((p) => <button key={p.id} className="btn ghost small" style={{ alignSelf: 'flex-start', marginTop: 4, paddingLeft: 0 }} onClick={() => onPool(p.id)}><Handshake size={16} />{p.name} pool, {closesIn(p.closesAt)}</button>)}
+                  {m.openPools.map((p) => <button key={p.id} className="btn ghost pool small" style={{ alignSelf: 'flex-start', marginTop: 4, paddingLeft: 0 }} onClick={() => onPool(p.id)}><Handshake size={16} />{p.name} pool, {closesIn(p.closesAt)}</button>)}
                 </span>
               </div>
             </li>

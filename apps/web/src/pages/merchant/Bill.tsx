@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Minus, Plus, Send, Volume2, VolumeX, Banknote, Smartphone, NotebookPen, TriangleAlert, UserRound, X, Sparkles, CircleCheck } from 'lucide-react';
+import { Minus, Plus, Send, Volume2, VolumeX, Banknote, Smartphone, NotebookPen, TriangleAlert, UserRound, X, MessageSquareQuote, Store, CircleCheck } from 'lucide-react';
 import { emptyDraft } from '@udhaar/shared';
 import { api, speak, ApiError } from '../../lib/api';
 import type { CustomerSummary, Draft, Credit } from '../../lib/types';
@@ -169,7 +169,7 @@ export function BillPage() {
         <div className="stack" style={{ gap: 8 }}>
           <span className="small muted">Try saying</span>
           <div className="chip-row" style={{ flexWrap: 'wrap' }}>
-            {EXAMPLES.map((e) => <button key={e} className="chip" onClick={() => { setHeard(null); ask(e); }}><Sparkles size={15} />{e}</button>)}
+            {EXAMPLES.map((e) => <button key={e} className="chip" onClick={() => { setHeard(null); ask(e); }}><MessageSquareQuote size={15} />{e}</button>)}
           </div>
         </div>
       )}
@@ -178,7 +178,7 @@ export function BillPage() {
       <div className="composer">
         {(reply || heard || thinking) && (
           <div className="reply" aria-live="polite">
-            <span className="who"><Sparkles size={15} /></span>
+            <span className="who"><Store size={15} /></span>
             <div>
               {heard && <div className="heard">You said: “{heard}”</div>}
               <div>{thinking === 'listening' ? 'Listening to the recording…' : thinking === 'thinking' ? 'Making the bill…' : reply}</div>

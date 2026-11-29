@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { TriangleAlert, PackageOpen, Handshake, Mic } from 'lucide-react';
+import { TriangleAlert, PackageOpen, Handshake } from 'lucide-react';
 import { api } from '../../lib/api';
 import type { Home } from '../../lib/types';
 import { rupees, rupeesWhole } from '../../lib/format';
@@ -27,8 +27,6 @@ export function HomePage() {
         </div>
       </section>
 
-      <Link to="/m/bill" className="btn haldi block"><Mic />Start a bill by voice</Link>
-
       <section className="section" aria-labelledby="attn">
         <SectionHead title="Needs your attention" aside={attention ? `${attention} items` : undefined} />
         {attention === 0 ? (
@@ -36,18 +34,6 @@ export function HomePage() {
         ) : (
           <div className="panel">
             <ul className="rows">
-              {data.lowStock.map((p) => (
-                <li key={p.id}>
-                  <Link to={p.nudge ? `/m/pools#${p.nudge.poolId}` : '/m/stock'} className="row">
-                    <span className={`lead-icon ${p.nudge ? 'indigo' : 'watch'}`}>{p.nudge ? <Handshake size={20} /> : <PackageOpen size={20} />}</span>
-                    <span className="main">
-                      <span className="title">{p.name} is running low</span>
-                      <span className="meta">{p.stockQty} {p.unit} left, reorder at {p.reorderLevel}</span>
-                      {p.nudge && <span className="meta" style={{ color: 'var(--indigo)', fontWeight: 700 }}>Join {p.nudge.shopName}'s pool and save {rupeesWhole(p.nudge.savings)}</span>}
-                    </span>
-                  </Link>
-                </li>
-              ))}
               {data.riskyCustomers.map((c) => (
                 <li key={c.id}>
                   <Link to={`/m/udhaar/${c.id}`} className="row">
@@ -57,6 +43,18 @@ export function HomePage() {
                       <span className="meta risky">{c.credit.reasons[0]}</span>
                     </span>
                     <span className="end"><Score score={c.credit.score} band={c.credit.band} /></span>
+                  </Link>
+                </li>
+              ))}
+              {data.lowStock.map((p) => (
+                <li key={p.id}>
+                  <Link to={p.nudge ? `/m/pools#${p.nudge.poolId}` : '/m/stock'} className="row">
+                    <span className={`lead-icon ${p.nudge ? 'indigo' : 'watch'}`}>{p.nudge ? <Handshake size={20} /> : <PackageOpen size={20} />}</span>
+                    <span className="main">
+                      <span className="title">{p.name} is running low</span>
+                      <span className="meta">{p.stockQty} {p.unit} left, reorder at {p.reorderLevel}</span>
+                      {p.nudge && <span className="meta" style={{ color: 'var(--indigo)', fontWeight: 700 }}>Join {p.nudge.shopName}'s pool and save {rupeesWhole(p.nudge.savings)}</span>}
+                    </span>
                   </Link>
                 </li>
               ))}

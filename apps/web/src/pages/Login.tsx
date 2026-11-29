@@ -31,7 +31,7 @@ export function Login() {
   return (
     <div className="shell login">
       <div className="login-sign">
-        <div className="board">Udhaar Copilot</div>
+        <div className="board">Udhaar Copilot<small style={{ display: 'block', font: "700 20px/1.4 var(--font-ui)", color: '#e9dfc4', textShadow: 'none' }}>उधार कोपायलट</small></div>
         <p>Your shop's AI partner. Bill by voice, know who to trust with udhaar, and buy stock together with shops nearby.</p>
       </div>
       <div className="login-body">

@@ -9,6 +9,10 @@ export function MerchantShell({ me }: { me: Me }) {
   const fresh = feed?.some((n) => n.audience === 'merchant' && Date.now() - n.createdAt < 10 * 60_000);
   return (
     <div className="shell">
+      <aside className="wall-sign" aria-hidden>
+        <div className="board">{me.name}<small>उधार कोपायलट</small></div>
+        <p>Udhaar ledger, voice billing and group buying for {me.ownerName ?? 'the shop'}, in one phone screen.</p>
+      </aside>
       <header className="topbar">
         <Link to="/m" className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>
           <strong>{me.name}</strong>
