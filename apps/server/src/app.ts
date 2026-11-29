@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth';
 import { productRoutes } from './routes/products';
 import { customerRoutes } from './routes/customers';
 import { billRoutes, paymentRoutes } from './routes/bills';
+import { agentRoutes, voiceRoutes } from './routes/agent';
 
 export function createApp(deps: Deps) {
   const app = express();
@@ -21,6 +22,8 @@ export function createApp(deps: Deps) {
   app.use('/api/customers', merchant, customerRoutes(deps));
   app.use('/api/bills', merchant, billRoutes(deps));
   app.use('/api/payments', merchant, paymentRoutes(deps));
+  app.use('/api/agent', merchant, agentRoutes(deps));
+  app.use('/api/voice', merchant, voiceRoutes(deps));
 
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Not found' }); });
   app.use(errorHandler);
